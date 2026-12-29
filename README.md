@@ -30,6 +30,7 @@ To remove a track, use the eraser. Tap a train to have the camera follow it;
 **🎥 Stop following**, clicking anywhere else on the map, or moving the map
 yourself, lets go. **Music** and
 **Sound** switch the audio; it starts after your first click or key press.
+The number in the top-right corner shows the frames per second.
 
 The game is saved in your browser as you play, so it is still there after a
 reload. **Clear** starts again.

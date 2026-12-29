@@ -845,6 +845,12 @@
 
   const grass = [k.Color.fromHex("#9bdb76"), k.Color.fromHex("#8fd16a")];
 
+  // Refreshed twice a second, so the number is steady enough to read.
+  const fpsCounter = document.getElementById("fps");
+  setInterval(() => {
+    fpsCounter.textContent = `${Math.round(k.debug.fps())} FPS`;
+  }, 500);
+
   k.onDraw(() => {
     k.pushTransform();
     k.pushTranslate(k.vec2(k.width() / 2, k.height() / 2));

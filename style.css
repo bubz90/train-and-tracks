@@ -12,7 +12,7 @@ body {
 
 h1 { margin: 0 0 8px; font-size: 1.3rem; }
 
-#menu, #zoom, #message, #footer {
+#menu, #zoom, #message, #footer, #fps {
   background: rgb(255 255 255 / 0.85);
   border-radius: 14px;
 }
@@ -94,6 +94,19 @@ button:disabled { opacity: 0.45; cursor: default; }
 #footer { bottom: 12px; padding: 4px 8px; }
 #footer p { margin: 2px 0; }
 .credits { font-size: 0.8rem; }
+
+#fps {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  width: 56px;
+  padding: 4px 0;
+  font-size: 0.75rem;
+  font-weight: bold;
+  text-align: center;
+  pointer-events: none;
+}
+#fps:empty { display: none; }
 
 #zoom {
   position: fixed;
