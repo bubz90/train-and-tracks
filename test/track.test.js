@@ -208,3 +208,38 @@ test("occupied cells are only those under the train", () => {
   Track.moveTrain(row(8), train, 3);
   assert.deepStrictEqual(used(), [3, 4, 5]);
 });
+
+test("a switch sends trains straight and round the corner in turn", () => {
+  const grid = row(7);
+  grid.set(Track.key(3, 0), { type: "switch", rot: 0 });
+  grid.set(Track.key(3, 1), { type: "straight", rot: 1 });
+  const exit = () => {
+    const train = Track.createTrain(grid, 0, 0);
+    Track.moveTrain(grid, train, 1.5);
+    return train.trail.find((segment) => segment.x === 3).to;
+  };
+  assert.deepStrictEqual([exit(), exit(), exit()], [1, 2, 1]);
+
+  // Coming back from either way out joins the way in and leaves the switch alone.
+  const piece = grid.get(Track.key(3, 0));
+  const turn = piece.turn;
+  assert.strictEqual(Track.exitSide(piece, 1), 3);
+  assert.strictEqual(Track.exitSide(piece, 2), 3);
+  const back = Track.createTrain(grid, 3, 1);
+  Track.moveTrain(grid, back, 6);
+  assert.strictEqual(piece.turn, turn);
+});
+
+test("tapping a switch reaches both left and right turns", () => {
+  const piece = { type: "switch", rot: 0 };
+  const seen = new Set();
+  for (let i = 0; i < 8; i++) {
+    seen.add(JSON.stringify(Track.connections(piece)));
+    Track.turnPiece(piece);
+  }
+  assert.strictEqual(seen.size, 8);
+
+  const grid = gridOf([0, 1, "straight"], [2, 1, "straight"], [1, 0, "straight", 1]);
+  const placed = Track.bestPiece(grid, 1, 1, "switch");
+  assert.deepStrictEqual([...new Set(Track.connections(placed).flat())].sort(), [0, 1, 3]);
+});

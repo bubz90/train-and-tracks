@@ -10,6 +10,10 @@ There is nothing to install or build.
 
 1. Drag tracks (straight, station, corner, cross) from the menu onto the grass.
    Tap a track to turn it, drag it to move it, or use the eraser.
+   A Y switch has one way in and two ways out (straight or a 90° corner).
+   Trains take turns, and the yellow arrow shows where the next one will go.
+   Trains coming back from either way out rejoin the way in. Keep tapping to
+   get left- and right-turning versions.
 2. Drag a train (N700S, Hayabusa, Komachi, Japan Metro or Steam train) onto at
    least 3 joined tracks. Shinkansen are fastest, metro trains are moderate and
    steam trains are slowest, puffing smoke as they go.

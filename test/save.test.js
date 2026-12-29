@@ -54,6 +54,16 @@ test("saves made before props were added still load", () => {
   assert.deepStrictEqual(Save.unpack(text, limits).props, new Map());
 });
 
+test("a switch and a train round its corner are restored", () => {
+  const saved = state();
+  saved.grid.set("3,0", { type: "switch", rot: 0, mirrored: false, turn: true });
+  saved.grid.set("3,1", { type: "straight", rot: 1 });
+  Track.moveTrain(saved.grid, saved.trains[0], 2);
+  const loaded = Save.unpack(Save.pack(saved), limits);
+  assert.deepStrictEqual(loaded.grid, saved.grid);
+  assert.deepStrictEqual(loaded.trains, saved.trains);
+});
+
 test("station track saves and old station props migrate into straight rail", () => {
   const saved = state();
   saved.props.set("2,0", { type: "station" });

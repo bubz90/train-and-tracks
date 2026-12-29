@@ -134,7 +134,23 @@
       ...[-0.15, 0.15].flatMap((offset) => lines(offset, 0.08, "#1565c0")),
       ...ridges,
       ...pegs,
+      ...(piece.type === "switch" ? arrowShapes(routes[piece.turn ? 1 : 0]) : []),
     ];
+  }
+
+  // Shows which way the next train will leave a switch.
+  function arrowShapes(route) {
+    const p = Track.segmentPoint(route, 0.75);
+    const cos = Math.cos(p.angle);
+    const sin = Math.sin(p.angle);
+    const triangle = (color, size) => ({
+      color,
+      points: [[1, 0], [-0.6, 0.85], [-0.6, -0.85]].map(([along, across]) => [
+        p.x + size * (along * cos - across * sin),
+        p.y + size * (along * sin + across * cos),
+      ]),
+    });
+    return [triangle("#17324d", 0.19), triangle("#ffd43b", 0.13)];
   }
 
   function propShapes(type) {
@@ -364,10 +380,9 @@
       say("Move that prop before placing a track.");
       return;
     }
-    const rot = Track.bestRotation(grid, cell.x, cell.y, type);
-    grid.set(Track.key(cell.x, cell.y), { type, rot });
+    grid.set(Track.key(cell.x, cell.y), Track.bestPiece(grid, cell.x, cell.y, type));
     playSound("place");
-    say("Nice! Tap a track to turn it.");
+    say(type === "switch" ? "Trains take turns: straight, then corner!" : "Nice! Tap a track to turn it.");
   }
 
   function placeProp(cell, type) {
@@ -423,8 +438,7 @@
       playSound("horn");
       say("Toot toot!");
     } else if (pieceAt(cell)) {
-      const piece = pieceAt(cell);
-      piece.rot = (piece.rot + 1) % 4;
+      Track.turnPiece(pieceAt(cell));
       playSound("place");
     }
   }

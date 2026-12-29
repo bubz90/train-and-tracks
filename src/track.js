@@ -9,6 +9,8 @@
     station: [[3, 1]],
     corner: [[3, 2]],
     cross: [[3, 1], [0, 2]],
+    // One input (the shared first side), then the straight and corner outputs.
+    switch: [[3, 1], [3, 2]],
   };
   const EDGES = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]];
 
@@ -20,13 +22,25 @@
   const opposite = (side) => (side + 2) % 4;
   const key = (x, y) => `${x},${y}`;
 
+  // A mirrored piece swaps up and down before it is rotated.
   function connections(piece) {
-    return PIECES[piece.type].map((pair) => pair.map((side) => (side + piece.rot) % 4));
+    return PIECES[piece.type].map((pair) =>
+      pair.map((side) => ((piece.mirrored && side % 2 === 0 ? opposite(side) : side) + piece.rot) % 4));
+  }
+
+  const isSwitchInput = (piece, side) => piece.type === "switch" && side === connections(piece)[0][0];
+
+  // True if the piece has a route between the two sides, whichever way a switch is set.
+  function joins(piece, from, to) {
+    return connections(piece).some(([a, b]) => (a === from && b === to) || (b === from && a === to));
   }
 
   // The side a train leaves by when it enters from `from`, or null.
   function exitSide(piece, from) {
-    for (const [a, b] of connections(piece)) {
+    const routes = connections(piece);
+    // `turn` is true when the next train takes the corner.
+    if (isSwitchInput(piece, from)) return routes[piece.turn ? 1 : 0][1];
+    for (const [a, b] of routes) {
       if (a === from) return b;
       if (b === from) return a;
     }
@@ -34,22 +48,33 @@
   }
 
   // Picks the rotation that joins the most neighbouring tracks, so kids rarely need to rotate.
-  function bestRotation(grid, x, y, type) {
-    let best = 0;
+  function bestPiece(grid, x, y, type) {
+    let best = null;
     let bestScore = -1;
-    for (let rot = 0; rot < 4; rot++) {
-      let score = 0;
-      for (const side of connections({ type, rot }).flat()) {
-        const next = neighbor(x, y, side);
-        const piece = grid.get(key(next.x, next.y));
-        if (piece && exitSide(piece, opposite(side)) !== null) score++;
-      }
-      if (score > bestScore) {
-        best = rot;
-        bestScore = score;
+    for (const mirrored of type === "switch" ? [false, true] : [false]) {
+      for (let rot = 0; rot < 4; rot++) {
+        const candidate = mirrored ? { type, rot, mirrored } : { type, rot };
+        let score = 0;
+        for (const side of new Set(connections(candidate).flat())) {
+          const next = neighbor(x, y, side);
+          const piece = grid.get(key(next.x, next.y));
+          if (piece && exitSide(piece, opposite(side)) !== null) score++;
+        }
+        if (score > bestScore) {
+          best = candidate;
+          bestScore = score;
+        }
       }
     }
     return best;
+  }
+
+  const bestRotation = (grid, x, y, type) => bestPiece(grid, x, y, type).rot;
+
+  // Turns a piece a quarter turn; a switch also changes hand after a full circle.
+  function turnPiece(piece) {
+    piece.rot = (piece.rot + 1) % 4;
+    if (piece.type === "switch" && piece.rot === 0) piece.mirrored = !piece.mirrored;
   }
 
   function neighbor(x, y, side) {
@@ -135,6 +160,9 @@
       if (next) {
         if (blocked(next.x, next.y)) break;
         train.trail.push(next);
+        // Set the switch for whichever train comes in next.
+        const piece = grid.get(key(next.x, next.y));
+        if (isSwitchInput(piece, next.from)) piece.turn = !piece.turn;
       } else {
         if (turned) break;
         turned = true;
@@ -305,7 +333,10 @@
     key,
     connections,
     exitSide,
+    joins,
+    bestPiece,
     bestRotation,
+    turnPiece,
     segmentPoint,
     createTrain,
     moveTrain,

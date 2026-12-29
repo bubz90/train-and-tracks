@@ -14,7 +14,7 @@
     const { trail, head } = train;
     return Array.isArray(trail) && trail.length > 0 && Number.isFinite(head) && trail.every((segment) => {
       const piece = grid.get(Track.key(segment.x, segment.y));
-      return piece !== undefined && Track.exitSide(piece, segment.from) === segment.to;
+      return piece !== undefined && Track.joins(piece, segment.from, segment.to);
     });
   }
 
@@ -26,7 +26,7 @@
       if (data.version !== VERSION) return null;
       const grid = new Map(data.grid.filter(([cell, piece]) => {
         const [x, y] = cell.split(",").map(Number);
-        const known = ["straight", "station", "corner", "cross"].includes(piece.type) && [0, 1, 2, 3].includes(piece.rot);
+        const known = ["straight", "station", "corner", "cross", "switch"].includes(piece.type) && [0, 1, 2, 3].includes(piece.rot);
         return known && x >= 0 && x < cols && y >= 0 && y < rows;
       }));
       const props = new Map((Array.isArray(data.props) ? data.props : []).filter(([cell, prop]) => {
