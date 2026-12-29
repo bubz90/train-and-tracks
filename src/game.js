@@ -479,28 +479,16 @@
     playSound("place");
   }
 
-  function loadExample() {
-    grid.clear();
-    props.clear();
-    trains = [];
-    // Centre the 8 x 6 loop on the middle of the screen.
-    const left = Math.max(0, Math.min(COLS - 12, Math.floor(camera.x / CELL) - 6));
-    const top = Math.max(0, Math.min(ROWS - 8, Math.floor(camera.y / CELL) - 4));
-    const put = (x, y, type, rot) => grid.set(Track.key(left + x, top + y), { type, rot });
-    for (let x = 3; x <= 8; x++) {
-      put(x, 1, "straight", 0);
-      put(x, 6, "straight", 0);
-    }
-    for (let y = 2; y <= 5; y++) {
-      put(2, y, "straight", 1);
-      put(9, y, "straight", 1);
-    }
-    put(2, 1, "corner", 3);
-    put(9, 1, "corner", 0);
-    put(9, 6, "corner", 1);
-    put(2, 6, "corner", 2);
-    setRunning(false);
-    say("Now drag a train onto the track!");
+  function loadExample({ id, name, width, height }) {
+    // Put it in the middle of the screen, zoomed out if it would not fit between the menus.
+    const left = Math.max(0, Math.min(COLS - width, Math.floor(camera.x / CELL - width / 2)));
+    const top = Math.max(0, Math.min(ROWS - height, Math.floor(camera.y / CELL - height / 2)));
+    const fit = Math.min((board.clientWidth - 320) / (width * CELL), (board.clientHeight - 200) / (height * CELL));
+    restore({
+      ...Examples.create(id, left, top),
+      camera: { x: (left + width / 2) * CELL, y: (top + height / 2) * CELL, zoom: Math.min(camera.zoom, Math.max(0.5, fit)) },
+    });
+    say(trains.length ? `${name}: all aboard!` : "Now drag a train onto the track!");
   }
 
   // ---------- Input ----------
@@ -650,7 +638,6 @@
     if (followed) say("Tap another train to follow it.");
   });
   document.getElementById("horn").addEventListener("click", () => playSound("horn"));
-  document.getElementById("example").addEventListener("click", loadExample);
   document.getElementById("clear").addEventListener("click", () => {
     grid.clear();
     props.clear();
@@ -713,6 +700,7 @@
   let lastSaved = null;
 
   const snapshot = () => Save.pack({ grid, props, trains, running, camera, soundOn, musicOn });
+  const unpack = (text) => Save.unpack(text, { cols: COLS, rows: ROWS, styles: Object.keys(TRAINS) });
 
   function save() {
     const text = snapshot();
@@ -726,15 +714,11 @@
     }
   }
 
-  function load() {
-    let text = null;
-    try {
-      text = localStorage.getItem(SAVE_KEY);
-    } catch {
-      return;
-    }
-    const saved = Save.unpack(text, { cols: COLS, rows: ROWS, styles: Object.keys(TRAINS) });
-    if (!saved) return;
+  // Puts a saved board in place of the current one. The sound switches are left alone.
+  function restore(saved) {
+    grid.clear();
+    props.clear();
+    puffs = [];
     for (const [cell, piece] of saved.grid) grid.set(cell, piece);
     for (const [cell, prop] of saved.props) props.set(cell, prop);
     trains = saved.trains;
@@ -743,10 +727,22 @@
       Object.assign(camera, saved.camera, { zoom: Number(zoomSlider.value) });
       View.pan(camera, 0, 0, COLS * CELL, ROWS * CELL);
     }
+    setRunning(saved.running);
+  }
+
+  function load() {
+    let text = null;
+    try {
+      text = localStorage.getItem(SAVE_KEY);
+    } catch {
+      return;
+    }
+    const saved = unpack(text);
+    if (!saved) return;
     soundOn = saved.soundOn;
     musicOn = saved.musicOn;
     showAudio();
-    setRunning(saved.running);
+    restore(saved);
     if (grid.size || props.size) say("Welcome back!");
   }
 
@@ -754,6 +750,91 @@
   lastSaved = snapshot();
   setInterval(() => { if (!document.hidden) save(); }, 1000);
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+
+  // ---------- Named saves ----------
+
+  // Kept apart from the autosave, so Clear and later play leave them alone.
+  const SLOTS_KEY = "train-and-tracks-saves";
+  const loadMenu = document.getElementById("load-menu");
+  const loadButton = document.getElementById("load");
+  const savesList = document.getElementById("saves");
+
+  function readSlots() {
+    try {
+      return Save.unpackSlots(localStorage.getItem(SLOTS_KEY));
+    } catch {
+      return [];
+    }
+  }
+
+  // False if storage is blocked or full.
+  function writeSlots(slots) {
+    try {
+      localStorage.setItem(SLOTS_KEY, JSON.stringify(slots));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function showSaves(open) {
+    savesList.hidden = !open;
+    loadButton.setAttribute("aria-expanded", String(open));
+    if (open) listSaves();
+  }
+
+  function listSaves() {
+    const button = (text, label, onClick) => {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.textContent = text;
+      if (label) element.setAttribute("aria-label", label);
+      element.addEventListener("click", onClick);
+      return element;
+    };
+    const item = (className, ...children) => {
+      const element = document.createElement("li");
+      element.className = className;
+      element.append(...children);
+      return element;
+    };
+    const examples = Examples.list.map((example) => item("", button(`⭐ ${example.name}`, null, () => {
+      showSaves(false);
+      loadExample(example);
+    })));
+    const rows = readSlots().reverse().map((slot) => {
+      const when = new Date(slot.time).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+      return item(
+        "",
+        button(`${slot.name} · ${when}`, null, () => {
+          const saved = unpack(slot.game);
+          showSaves(false);
+          if (!saved) return say("That save cannot be opened.");
+          restore(saved);
+          say(`Loaded ${slot.name}!`);
+        }),
+        button("🗑️", `Delete ${slot.name}`, () => {
+          writeSlots(readSlots().filter((other) => other.name !== slot.name));
+          listSaves();
+        }),
+      );
+    });
+    if (!rows.length) rows.push(item("empty", "No saves yet"));
+    savesList.replaceChildren(item("heading", "Examples"), ...examples, item("heading", "My saves"), ...rows);
+  }
+
+  document.getElementById("save").addEventListener("click", () => {
+    const slots = Save.addSlot(readSlots(), snapshot(), Date.now());
+    say(writeSlots(slots) ? `Saved as ${slots[slots.length - 1].name}!` : "Could not save: storage is full or blocked.");
+    if (!savesList.hidden) listSaves();
+  });
+  loadButton.addEventListener("click", () => showSaves(savesList.hidden));
+  window.addEventListener("pointerdown", (event) => {
+    if (!loadMenu.contains(event.target)) showSaves(false);
+  });
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") showSaves(false);
+  });
 
   // ---------- Menu pictures ----------
 

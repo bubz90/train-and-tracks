@@ -76,3 +76,13 @@ test("station track saves and old station props migrate into straight rail", () 
   assert.strictEqual(loaded.props.has("2,0"), false);
   assert.strictEqual(loaded.props.has("4,1"), false);
 });
+
+test("named saves keep unique names and ignore broken lists", () => {
+  for (const text of [null, "nonsense", "{}", "[null]", '[{"name":1}]']) {
+    assert.deepStrictEqual(Save.unpackSlots(text), []);
+  }
+  let slots = Save.addSlot(Save.addSlot([], "a", 1), "b", 2);
+  slots = Save.addSlot(slots.slice(1), "c", 3); // Save 1 was deleted
+  assert.deepStrictEqual(slots.map((slot) => slot.name), ["Save 2", "Save 3"]);
+  assert.deepStrictEqual(Save.unpackSlots(JSON.stringify(slots)), slots);
+});

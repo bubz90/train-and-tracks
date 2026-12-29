@@ -59,7 +59,23 @@
     }
   }
 
-  const api = { pack, unpack };
+  // The list of saves the player made, each { name, time, game } with `game` from `pack`.
+  function unpackSlots(text) {
+    try {
+      return JSON.parse(text).filter((slot) =>
+        typeof slot.name === "string" && Number.isFinite(slot.time) && typeof slot.game === "string");
+    } catch {
+      return [];
+    }
+  }
+
+  // Adds a save, numbered after the highest one so that names are never shared.
+  function addSlot(slots, game, time) {
+    const last = Math.max(0, ...slots.map((slot) => Number(slot.name.replace("Save ", "")) || 0));
+    return [...slots, { name: `Save ${last + 1}`, time, game }];
+  }
+
+  const api = { pack, unpack, unpackSlots, addSlot };
   if (typeof module !== "undefined") module.exports = api;
   else root.Save = api;
 })(this);

@@ -11,6 +11,7 @@ const FILES = [
   "vendor/kaplay.js",
   "src/track.js",
   "src/view.js",
+  "src/examples.js",
   "src/save.js",
   "src/audio.js",
   "src/game.js",

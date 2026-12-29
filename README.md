@@ -33,9 +33,13 @@ yourself, lets go. **Music** and
 The number in the top-right corner shows the frames per second.
 
 The game is saved in your browser as you play, so it is still there after a
-reload. **Clear** starts again.
+reload. **Clear** starts again. To keep a board for later, press **💾 Save**;
+**📂 Load** lists your saves, to open one (replacing the board on screen) or
+delete it.
 
-Not sure how to start? Press **Example** to get a ready-made loop.
+Not sure how to start? The **📂 Load** menu also has a **Simple example** (a
+loop, ready for your train) and a **Complex example** (12 running trains, with
+stations, Y switches, crossings and scenery).
 
 ## Install as an app
 

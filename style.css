@@ -91,6 +91,30 @@ button:disabled { opacity: 0.45; cursor: default; }
 #controls button, #footer a { pointer-events: auto; }
 #message { font-size: 1.2rem; font-weight: bold; margin: 8px 0; padding: 4px 14px; }
 
+#load-menu { position: relative; pointer-events: auto; }
+#saves {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: max-content;
+  max-height: 50vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: white;
+  border: 3px solid #17324d;
+  border-radius: 14px;
+}
+#saves[hidden] { display: none; }
+#saves li { display: flex; gap: 4px; margin: 2px 0; }
+#saves li button { padding: 4px 10px; font-size: 0.9rem; border-width: 2px; border-radius: 10px; }
+#saves li button:first-child { flex: 1; text-align: left; }
+#saves li.empty, #saves li.heading { padding: 2px 8px; font-weight: bold; }
+#saves li.heading { justify-content: center; font-size: 0.8rem; opacity: 0.7; }
+
 #footer { bottom: 12px; padding: 4px 8px; }
 #footer p { margin: 2px 0; }
 .credits { font-size: 0.8rem; }

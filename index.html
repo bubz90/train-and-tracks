@@ -68,7 +68,11 @@
       <button id="follow" aria-pressed="false" disabled>🎥 Follow</button>
       <button id="sound" aria-pressed="true">🔊 Sound on</button>
       <button id="music" aria-pressed="true">🎵 Music on</button>
-      <button id="example">⭐ Example</button>
+      <button id="save">💾 Save</button>
+      <div id="load-menu">
+        <button id="load" aria-expanded="false" aria-controls="saves">📂 Load ▾</button>
+        <ul id="saves" hidden></ul>
+      </div>
       <button id="clear">🗑️ Clear</button>
       <button id="install" hidden>📲 Install</button>
     </div>
@@ -91,6 +95,7 @@
   <script src="vendor/kaplay.js"></script>
   <script src="src/track.js"></script>
   <script src="src/view.js"></script>
+  <script src="src/examples.js"></script>
   <script src="src/save.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/game.js"></script>
