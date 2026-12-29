@@ -11,22 +11,47 @@ There is nothing to install or build.
 1. Drag tracks (straight, corner, cross) from the menu onto the grass.
    Tap a track to turn it, drag it to move it, or use the eraser.
 2. Drag a train (N700S, Hayabusa or Komachi) onto at least 3 joined tracks.
-3. Watch it go! It turns back at the end of the line.
+   Add as many trains as there is room for.
+3. Watch them go! A train turns back at the end of the line, waits behind the
+   train in front, and turns back if it meets one head-on.
+
+Drag empty grass, or use the arrow keys, to move around the map, and use the
+slider on the right, or its **➕** and **➖** buttons, to zoom.
+To remove a track, use the eraser or drag it back onto the menu. **Music** and
+**Sound** switch the audio; it starts after your first click or key press.
+
+The game is saved in your browser as you play, so it is still there after a
+reload. **Clear** starts again.
 
 Not sure how to start? Press **Example** to get a ready-made loop.
+
+## Install as an app
+
+Installing needs the game to be served over `https` (any static web host) or
+from `localhost`; it is not offered when `index.html` is opened as a file.
+
+```sh
+npm start   # then open http://localhost:8080
+```
+
+- Chrome or Edge: press **Install** in the game, or the icon in the address bar.
+- Safari on iPhone or iPad: Share, then **Add to Home Screen**.
+- Safari on Mac: File, then **Add to Dock**.
+
+After the first visit it also works offline. When adding a game file, list it in
+`FILES` in `sw.js`. The PNG icons are made from `assets/icons/icon.svg`.
 
 ## Customize
 
 | What                        | Where                                                  |
 | --------------------------- | ------------------------------------------------------ |
 | Train colours, new trains   | `TRAINS` in `src/game.js` (and a button in `index.html`) |
-| Grid size and train speed   | `CELL`, `COLS`, `ROWS`, `SPEED` in `src/game.js`       |
+| Map size and train speed    | `CELL`, `COLS`, `ROWS`, `SPEED` in `src/game.js`       |
+| Music and kacha-kacha       | `MELODY`, `BASS`, `clack` in `src/audio.js`            |
+| Zoom range                  | the `#zoom` slider in `index.html`                     |
 | Train and track look        | `carShapes`, `trackShapes` in `src/game.js`            |
 | Track pieces, train length  | `PIECES`, `CAR_COUNT` in `src/track.js`                |
 | Sounds                      | `assets/sounds/`                                       |
-
-The grid keeps a 3:2 shape on screen; if you change `COLS` or `ROWS`, also update
-`aspect-ratio` in `style.css`.
 
 ## Test
 

@@ -80,6 +80,79 @@ test("a train turns around at the end of the line", () => {
   }
 });
 
+const cellsOf = (train, width, height) => {
+  const cells = [];
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) if (Track.occupies(train, x, y)) cells.push(Track.key(x, y));
+  }
+  return cells;
+};
+
+// Runs the trains, checking they never share a cell. Returns how often they met.
+function run(grid, trains, width, height, steps = 2000) {
+  let met = 0;
+  for (let i = 0; i < steps; i++) {
+    if (Track.moveTrains(grid, trains, 0.05).met) met++;
+    const cells = trains.flatMap((train) => cellsOf(train, width, height));
+    assert.strictEqual(new Set(cells).size, cells.length, `overlap at step ${i}`);
+  }
+  return met;
+}
+
+test("a new train keeps clear of other trains", () => {
+  const grid = row(8);
+  const first = Track.createTrain(grid, 0, 0);
+  assert.strictEqual(Track.createTrain(grid, 1, 0, [first]), null);
+  const second = Track.createTrain(grid, 3, 0, [first]);
+  assert.deepStrictEqual(cellsOf(second, 8, 1), ["3,0", "4,0", "5,0"]);
+  assert.strictEqual(Track.createTrain(row(5), 3, 0, [first]), null);
+});
+
+test("a train waits behind a slower one", () => {
+  const grid = row(12);
+  const front = Track.createTrain(grid, 0, 0); // new trains on a row face left
+  const back = Track.createTrain(grid, 6, 0, [front]);
+  const blocked = (x, y) => Track.occupies(front, x, y);
+  assert.strictEqual(Track.moveTrain(grid, back, 8, blocked), false);
+  assert.deepStrictEqual(cellsOf(back, 12, 1), ["3,0", "4,0", "5,0"]);
+});
+
+test("trains meeting head-on both turn back", () => {
+  const grid = row(12);
+  const left = Track.createTrain(grid, 0, 0);
+  const right = Track.createTrain(grid, 11, 0, [left]);
+  let result;
+  for (let i = 0; i < 200 && !result?.met; i++) result = Track.moveTrains(grid, [left, right], 0.05);
+  assert.ok(result.met);
+  const gap = () => Track.carPositions(right)[0].x - Track.carPositions(left)[0].x;
+  const before = gap();
+  Track.moveTrains(grid, [left, right], 0.5);
+  assert.ok(Math.abs(gap()) > Math.abs(before));
+  assert.ok(run(grid, [left, right], 12, 1) > 0);
+});
+
+test("several trains share a line and a loop without overlapping", () => {
+  const line = row(14);
+  const onLine = [];
+  for (const x of [0, 5, 10]) onLine.push(Track.createTrain(line, x, 0, onLine));
+  run(line, onLine, 14, 1);
+  assert.ok(Track.moveTrains(line, onLine, 0.05).moved);
+
+  const grid = loop();
+  const first = Track.createTrain(grid, 0, 0);
+  const second = Track.createTrain(grid, 2, 2, [first]);
+  run(grid, [first, second], 3, 3);
+  assert.ok(Track.moveTrains(grid, [first, second], 0.05).moved);
+});
+
+test("trains with no room to move stay still", () => {
+  const grid = row(6);
+  const first = Track.createTrain(grid, 0, 0);
+  const trains = [first, Track.createTrain(grid, 3, 0, [first])];
+  run(grid, trains, 6, 1, 200);
+  assert.deepStrictEqual(Track.moveTrains(grid, trains, 0.05).met, false);
+});
+
 test("occupied cells are only those under the train", () => {
   const train = Track.createTrain(row(8), 0, 0);
   const used = () => [...Array(8).keys()].filter((x) => Track.occupies(train, x, 0));

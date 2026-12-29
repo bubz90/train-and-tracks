@@ -1,11 +1,13 @@
-// Drawing (with the KAPLAY game engine), drag and drop, and sounds.
+// Drawing (with the KAPLAY game engine), drag and drop, camera controls and sounds.
 (function () {
   "use strict";
 
   const CELL = 64;
-  const COLS = 12;
-  const ROWS = 8;
+  const COLS = 40;
+  const ROWS = 28;
   const SPEED = 2.2; // cells per second
+  const PAN_SPEED = 600; // screen pixels per second
+  const CLACK_EVERY = 1; // cells the train travels between "kacha" sounds
 
   // Add a train here (and a button in index.html) to make a new one.
   const TRAINS = {
@@ -15,25 +17,31 @@
   };
 
   const grid = new Map(); // "x,y" -> { type, rot }
-  let train = null; // { trail, head, style }
+  let trains = []; // each is { trail, head, style }
   let running = false;
 
   const board = document.getElementById("board");
   const message = document.getElementById("message");
   const goButton = document.getElementById("go");
   const soundButton = document.getElementById("sound");
+  const musicButton = document.getElementById("music");
+  const zoomSlider = document.querySelector("#zoom input");
+
+  const camera = { x: (COLS * CELL) / 2, y: (ROWS * CELL) / 2, zoom: Number(zoomSlider.value) };
+  let clackDistance = 0;
 
   const say = (text) => { message.textContent = text; };
 
   // ---------- Sounds ----------
 
   let soundOn = true;
+  let musicOn = true;
   const sounds = {};
   for (const name of ["horn", "motor", "passby", "place"]) {
     sounds[name] = new Audio(`assets/sounds/${name}.wav`);
   }
   sounds.motor.loop = true;
-  sounds.motor.volume = 0.35;
+  sounds.motor.volume = 0.2; // quiet enough to hear the rail clacks
 
   function playSound(name) {
     if (!soundOn) return;
@@ -43,8 +51,8 @@
   }
 
   function setRunning(value) {
-    running = value && train !== null;
-    goButton.disabled = train === null;
+    running = value && trains.length > 0;
+    goButton.disabled = trains.length === 0;
     goButton.textContent = running ? "⏸️ Stop" : "▶️ Go";
     if (running) playSound("motor");
     else sounds.motor.pause();
@@ -165,7 +173,8 @@
 
   const inside = (cell) => cell && cell.x >= 0 && cell.x < COLS && cell.y >= 0 && cell.y < ROWS;
   const pieceAt = (cell) => grid.get(Track.key(cell.x, cell.y));
-  const trainOn = (cell) => train !== null && Track.occupies(train, cell.x, cell.y);
+  const trainAt = (cell) => trains.find((train) => Track.occupies(train, cell.x, cell.y));
+  const trainOn = (cell) => trainAt(cell) !== undefined;
 
   function refuseBusy() {
     say("The train is on that track!");
@@ -181,21 +190,29 @@
   }
 
   function placeTrain(cell, style) {
-    const next = Track.createTrain(grid, cell.x, cell.y);
-    if (!next) {
-      say(pieceAt(cell) ? "Join 3 or more tracks first!" : "Put the train on a track!");
-      return;
+    if (trainOn(cell)) {
+      say("There is already a train there.");
+      return false;
     }
-    train = { ...next, style };
+    const next = Track.createTrain(grid, cell.x, cell.y, trains);
+    if (!next) {
+      if (!pieceAt(cell)) say("Put the train on a track!");
+      else if (Track.createTrain(grid, cell.x, cell.y)) say("No room next to the other train!");
+      else say("Join 3 or more tracks first!");
+      return false;
+    }
+    trains.push({ ...next, style });
     setRunning(true);
     playSound("horn");
     say("All aboard! 🚄");
+    return true;
   }
 
   function erase(cell) {
-    if (trainOn(cell)) {
-      train = null;
-      setRunning(false);
+    const train = trainAt(cell);
+    if (train) {
+      trains = trains.filter((other) => other !== train);
+      setRunning(running);
       say("Train removed.");
     } else if (grid.delete(Track.key(cell.x, cell.y))) {
       playSound("place");
@@ -230,8 +247,11 @@
 
   function loadExample() {
     grid.clear();
-    train = null;
-    const put = (x, y, type, rot) => grid.set(Track.key(x, y), { type, rot });
+    trains = [];
+    // Centre the 8 x 6 loop on the middle of the screen.
+    const left = Math.max(0, Math.min(COLS - 12, Math.floor(camera.x / CELL) - 6));
+    const top = Math.max(0, Math.min(ROWS - 8, Math.floor(camera.y / CELL) - 4));
+    const put = (x, y, type, rot) => grid.set(Track.key(left + x, top + y), { type, rot });
     for (let x = 3; x <= 8; x++) {
       put(x, 1, "straight", 0);
       put(x, 6, "straight", 0);
@@ -255,16 +275,14 @@
 
   function cellAt(event) {
     const rect = board.getBoundingClientRect();
-    const border = board.clientLeft;
-    const x = Math.floor(((event.clientX - rect.left - border) / board.clientWidth) * COLS);
-    const y = Math.floor(((event.clientY - rect.top - border) / board.clientHeight) * ROWS);
-    return { x, y };
+    const point = View.toWorld(camera, rect.width, rect.height, event.clientX - rect.left, event.clientY - rect.top);
+    return { x: Math.floor(point.x / CELL), y: Math.floor(point.y / CELL) };
   }
 
   function use(item, cell) {
     const { kind, value } = item.dataset;
     if (kind === "track") placeTrack(cell, value);
-    else if (kind === "train") placeTrain(cell, value);
+    else if (kind === "train") return placeTrain(cell, value);
     else erase(cell);
   }
 
@@ -275,11 +293,13 @@
   }
 
   function startDrag(event, source) {
-    drag = { ...source, id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    const { clientX: x, clientY: y } = event;
+    drag = { ...source, id: event.pointerId, x, y, lastX: x, lastY: y, moved: false };
   }
 
   function endDrag() {
     if (drag && drag.ghost) drag.ghost.remove();
+    board.classList.remove("panning");
     drag = null;
   }
 
@@ -294,14 +314,23 @@
   }
 
   board.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || drag) return;
     const cell = cellAt(event);
-    if (event.button === 0 && !drag && inside(cell)) startDrag(event, { cell });
+    // Dragging anywhere without a track moves the map.
+    startDrag(event, { cell, pan: !pieceAt(cell) });
   });
 
   window.addEventListener("pointermove", (event) => {
     if (!drag || event.pointerId !== drag.id) return;
     if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) drag.moved = true;
     if (!drag.moved) return;
+    if (drag.pan) {
+      View.pan(camera, drag.lastX - event.clientX, drag.lastY - event.clientY, COLS * CELL, ROWS * CELL);
+      drag.lastX = event.clientX;
+      drag.lastY = event.clientY;
+      board.classList.add("panning");
+      return;
+    }
     if (!drag.ghost) {
       const picture = drag.item
         ? drag.item.querySelector("canvas, .icon")
@@ -318,8 +347,10 @@
 
   window.addEventListener("pointerup", (event) => {
     if (!drag || event.pointerId !== drag.id) return;
-    const { item, cell: from, moved } = drag;
-    const to = cellAt(event);
+    const { item, cell: from, moved, pan } = drag;
+    // The panels float over the board, so check what is really under the pointer.
+    const over = document.elementFromPoint(event.clientX, event.clientY);
+    const to = over === board ? cellAt(event) : null;
     endDrag();
     if (item) {
       if (!moved) {
@@ -329,13 +360,16 @@
         select(null);
         use(item, to);
       }
-    } else if (moved && (to.x !== from.x || to.y !== from.y)) {
+    } else if (pan && (moved || !inside(from))) {
+      // The map has already moved, and there is nothing to tap beyond its edge.
+    } else if (moved && (!to || to.x !== from.x || to.y !== from.y)) {
+      // Dropping on the menu removes; dropping on another panel does nothing.
+      if (!to && !over?.closest("#menu")) return;
       if (selected && selected.dataset.kind === "erase") erase(from);
       else if (pieceAt(from)) moveTrack(from, to);
     } else if (selected && selected.dataset.value !== pieceAt(from)?.type) {
-      use(selected, from);
-      // Only one train at a time, so put it down; tracks and the eraser stay picked.
-      if (selected.dataset.kind === "train" && train) select(null);
+      // Put a train down once placed; tracks and the eraser stay picked.
+      if (use(selected, from)) select(null);
     } else {
       tap(from); // also turns a track when the same kind of piece is picked
     }
@@ -348,17 +382,105 @@
   document.getElementById("example").addEventListener("click", loadExample);
   document.getElementById("clear").addEventListener("click", () => {
     grid.clear();
-    train = null;
+    trains = [];
     setRunning(false);
     say("Drag a track from the menu onto the grass!");
   });
   soundButton.addEventListener("click", () => {
     soundOn = !soundOn;
-    soundButton.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
-    soundButton.setAttribute("aria-pressed", String(soundOn));
+    showAudio();
     if (!soundOn) Object.values(sounds).forEach((sound) => sound.pause());
     else if (running) playSound("motor");
   });
+  musicButton.addEventListener("click", () => {
+    musicOn = !musicOn;
+    showAudio();
+  });
+
+  function showAudio() {
+    soundButton.textContent = soundOn ? "🔊 Sound on" : "🔇 Sound off";
+    soundButton.setAttribute("aria-pressed", String(soundOn));
+    musicButton.textContent = musicOn ? "🎵 Music on" : "🎵 Music off";
+    musicButton.setAttribute("aria-pressed", String(musicOn));
+    Synth.setMusic(soundOn && musicOn);
+  }
+
+  function unlockAudio() {
+    Synth.unlock();
+    // A restored game is already running, but its motor could not start without a click.
+    if (running && sounds.motor.paused) playSound("motor");
+  }
+  for (const type of ["pointerdown", "pointerup", "keydown"]) window.addEventListener(type, unlockAudio);
+
+  // ---------- Camera ----------
+
+  const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  const held = new Set();
+
+  window.addEventListener("keydown", (event) => {
+    // Leave shortcuts such as "back" (Cmd or Alt + arrow) to the browser.
+    if (!ARROWS[event.key] || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault(); // also stops the arrows moving a focused zoom slider
+    held.add(event.key);
+  });
+  window.addEventListener("keyup", (event) => held.delete(event.key));
+  window.addEventListener("blur", () => held.clear());
+  zoomSlider.addEventListener("input", () => { camera.zoom = Number(zoomSlider.value); });
+  for (const button of document.querySelectorAll("#zoom button")) {
+    button.addEventListener("click", () => {
+      // Two slider steps of 0.05 make 10%. The slider stops at its own limits.
+      zoomSlider.stepUp(2 * Number(button.dataset.step));
+      camera.zoom = Number(zoomSlider.value);
+    });
+  }
+
+  // ---------- Saving ----------
+
+  // localStorage works when the game is opened as a file, and the state is small.
+  const SAVE_KEY = "train-and-tracks";
+  let lastSaved = null;
+
+  const snapshot = () => Save.pack({ grid, trains, running, camera, soundOn, musicOn });
+
+  function save() {
+    const text = snapshot();
+    // Unchanged games are not rewritten, so an idle second window keeps quiet.
+    if (text === lastSaved) return;
+    try {
+      localStorage.setItem(SAVE_KEY, text);
+      lastSaved = text;
+    } catch {
+      // Storage is blocked or full: the game still works, it just is not kept.
+    }
+  }
+
+  function load() {
+    let text = null;
+    try {
+      text = localStorage.getItem(SAVE_KEY);
+    } catch {
+      return;
+    }
+    const saved = Save.unpack(text, { cols: COLS, rows: ROWS, styles: Object.keys(TRAINS) });
+    if (!saved) return;
+    for (const [cell, piece] of saved.grid) grid.set(cell, piece);
+    trains = saved.trains;
+    if (saved.camera) {
+      zoomSlider.value = saved.camera.zoom; // the slider keeps it within its range
+      Object.assign(camera, saved.camera, { zoom: Number(zoomSlider.value) });
+      View.pan(camera, 0, 0, COLS * CELL, ROWS * CELL);
+    }
+    soundOn = saved.soundOn;
+    musicOn = saved.musicOn;
+    showAudio();
+    setRunning(saved.running);
+    if (grid.size) say("Welcome back!");
+  }
+
+  load();
+  lastSaved = snapshot();
+  setInterval(() => { if (!document.hidden) save(); }, 1000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 
   // ---------- Menu pictures ----------
 
@@ -379,8 +501,8 @@
 
   const k = kaplay({
     canvas: board,
-    width: COLS * CELL,
-    height: ROWS * CELL,
+    // No width or height: the canvas fills #stage and follows window resizes.
+    background: "#cdeeff",
     pixelDensity: Math.min(window.devicePixelRatio || 1, 2),
     global: false,
     debug: false,
@@ -407,28 +529,60 @@
   const grass = [k.Color.fromHex("#9bdb76"), k.Color.fromHex("#8fd16a")];
 
   k.onDraw(() => {
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
-        k.drawRect({ pos: k.vec2(x * CELL, y * CELL), width: CELL, height: CELL, color: grass[(x + y) % 2] });
-      }
-    }
-    for (const [cell, piece] of grid) {
-      const [x, y] = cell.split(",").map(Number);
-      drawAt(x, y, 0, () => draw(trackShapes(piece), CELL));
-    }
-    if (!train) return;
-    const cars = Track.carPositions(train);
-    for (let i = cars.length - 1; i >= 0; i--) {
-      const nose = i === 0 ? "front" : i === cars.length - 1 ? "back" : null;
-      drawAt(cars[i].x, cars[i].y, cars[i].angle, () => draw(carShapes(TRAINS[train.style], nose), 1));
-    }
+    k.pushTransform();
+    k.pushTranslate(k.vec2(k.width() / 2, k.height() / 2));
+    k.pushScale(k.vec2(camera.zoom));
+    k.pushTranslate(k.vec2(-camera.x, -camera.y));
+    drawBoard();
+    k.popTransform();
   });
 
+  function drawBoard() {
+    // Only the cells on screen need drawing.
+    const first = View.toWorld(camera, k.width(), k.height(), 0, 0);
+    const last = View.toWorld(camera, k.width(), k.height(), k.width(), k.height());
+    for (let y = Math.max(0, Math.floor(first.y / CELL)); y < Math.min(ROWS, last.y / CELL); y++) {
+      for (let x = Math.max(0, Math.floor(first.x / CELL)); x < Math.min(COLS, last.x / CELL); x++) {
+        k.drawRect({ pos: k.vec2(x * CELL, y * CELL), width: CELL, height: CELL, color: grass[(x + y) % 2] });
+        const piece = pieceAt({ x, y });
+        if (piece) drawAt(x, y, 0, () => draw(trackShapes(piece), CELL));
+      }
+    }
+    for (const train of trains) {
+      const cars = Track.carPositions(train);
+      for (let i = cars.length - 1; i >= 0; i--) {
+        const nose = i === 0 ? "front" : i === cars.length - 1 ? "back" : null;
+        drawAt(cars[i].x, cars[i].y, cars[i].angle, () => draw(carShapes(TRAINS[train.style], nose), 1));
+      }
+    }
+  }
+
   k.onUpdate(() => {
-    // Cap the step so the train does not jump after the tab has been hidden.
-    if (running && Track.moveTrain(grid, train, SPEED * Math.min(k.dt(), 0.05))) {
+    // Cap the step so nothing jumps after the tab has been hidden.
+    const dt = Math.min(k.dt(), 0.05);
+    let dx = 0;
+    let dy = 0;
+    for (const arrow of held) {
+      dx += ARROWS[arrow][0];
+      dy += ARROWS[arrow][1];
+    }
+    View.pan(camera, dx * PAN_SPEED * dt, dy * PAN_SPEED * dt, COLS * CELL, ROWS * CELL);
+
+    if (!running) return;
+    const { moved, ended, met } = Track.moveTrains(grid, trains, SPEED * dt);
+    if (ended) {
       playSound("passby");
       say("End of the line. Going back!");
+    }
+    if (met) {
+      playSound("horn");
+      say("Toot! Going back!");
+    }
+    if (!moved) return;
+    clackDistance += SPEED * dt;
+    if (clackDistance >= CLACK_EVERY) {
+      clackDistance -= CLACK_EVERY;
+      if (soundOn) Synth.clack();
     }
   });
 })();

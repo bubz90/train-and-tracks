@@ -75,25 +75,29 @@
 
   const flip = (segment) => ({ x: segment.x, y: segment.y, from: segment.to, to: segment.from });
 
-  // Puts a train on the track at (x, y). Returns null if the joined track is too short.
+  // Puts a train on the track at (x, y), clear of the `others`.
+  // Returns null if there is not enough joined, free track.
   // A train is { trail, head }: the segments under it and the nose distance along them.
-  function createTrain(grid, x, y) {
+  function createTrain(grid, x, y, others = []) {
     const piece = grid.get(key(x, y));
-    if (!piece) return null;
+    const free = (cell) => cell !== null && !others.some((other) => occupies(other, cell.x, cell.y));
+    if (!piece || !free({ x, y })) return null;
     const [to, from] = connections(piece)[0];
     const trail = [{ x, y, from, to }];
 
     while (totalLength(trail) < TRAIN_LENGTH) {
       const behind = nextSegment(grid, flip(trail[0]));
-      if (behind) {
+      if (free(behind)) {
         trail.unshift(flip(behind));
         continue;
       }
       const ahead = nextSegment(grid, trail[trail.length - 1]);
-      if (!ahead) return null;
+      if (!free(ahead)) return null;
       trail.push(ahead);
     }
-    return { trail, head: totalLength(trail) };
+    const train = { trail, head: totalLength(trail) };
+    trim(train);
+    return train;
   }
 
   // Drops segments the last car has already left.
@@ -103,31 +107,89 @@
     }
   }
 
+  // The same train facing the other way: the old tail becomes the new nose.
+  function reversed(train) {
+    return {
+      ...train,
+      trail: train.trail.map(flip).reverse(),
+      head: totalLength(train.trail) - train.head + TRAIN_LENGTH,
+    };
+  }
+
   // Moves the train forward. At the end of the line it turns around.
+  // It stops before entering a cell for which `blocked(x, y)` is true.
   // Returns true if it turned around.
-  function moveTrain(grid, train, distance) {
+  function moveTrain(grid, train, distance, blocked = () => false) {
     let turned = false;
-    train.head += distance;
-    let length = totalLength(train.trail);
-    while (train.head > length) {
-      const next = nextSegment(grid, train.trail[train.trail.length - 1]);
-      if (next) {
-        train.trail.push(next);
-        length += segmentLength(next);
+    let left = distance;
+    while (left > 1e-9) {
+      const room = totalLength(train.trail) - train.head;
+      if (room > 1e-9) {
+        const step = Math.min(left, room);
+        train.head += step;
+        left -= step;
         continue;
       }
-      const extra = train.head - length;
-      if (turned) {
-        train.head = length;
-        break;
+      const next = nextSegment(grid, train.trail[train.trail.length - 1]);
+      if (next) {
+        if (blocked(next.x, next.y)) break;
+        train.trail.push(next);
+      } else {
+        if (turned) break;
+        turned = true;
+        Object.assign(train, reversed(train));
+        trim(train);
       }
-      turned = true;
-      // The old tail becomes the new nose.
-      train.trail = train.trail.map(flip).reverse();
-      train.head = TRAIN_LENGTH + extra;
     }
     trim(train);
     return turned;
+  }
+
+  const otherTrainAt = (trains, self, cell) =>
+    trains.find((other) => other !== self && occupies(other, cell.x, cell.y));
+
+  // The train that `train` is stopped behind, or undefined.
+  function blockerOf(grid, trains, train) {
+    if (totalLength(train.trail) - train.head > 1e-9) return undefined;
+    const next = nextSegment(grid, train.trail[train.trail.length - 1]);
+    return next ? otherTrainAt(trains, train, next) : undefined;
+  }
+
+  // True if the trains ahead are all waiting for each other, so none will ever move.
+  function deadlocked(grid, trains, train) {
+    const seen = new Set();
+    for (let next = train; next; next = blockerOf(grid, trains, next)) {
+      if (seen.has(next)) return true;
+      seen.add(next);
+    }
+    return false;
+  }
+
+  function canReverse(grid, trains, train) {
+    const back = reversed(train);
+    const next = nextSegment(grid, back.trail[back.trail.length - 1]);
+    return next !== null && !otherTrainAt(trains, train, next);
+  }
+
+  // Moves all the trains. A train waits behind another one; trains that would
+  // wait forever, such as two meeting head-on, turn back if they have room.
+  function moveTrains(grid, trains, distance) {
+    const result = { moved: false, ended: false, met: false };
+    for (const train of trains) {
+      const { head, trail } = train;
+      const last = trail[trail.length - 1];
+      const blocked = (x, y) => otherTrainAt(trains, train, { x, y }) !== undefined;
+      if (moveTrain(grid, train, distance, blocked)) result.ended = true;
+      if (train.head !== head || train.trail[train.trail.length - 1] !== last) result.moved = true;
+    }
+    // Decide for every train before turning any, so that both head-on trains turn.
+    const stuck = trains.filter((train) => deadlocked(grid, trains, train) && canReverse(grid, trains, train));
+    for (const train of stuck) {
+      Object.assign(train, reversed(train));
+      trim(train);
+      result.met = true;
+    }
+    return result;
   }
 
   // Position (in cells) and heading (radians) at `u` (0 to 1) along a segment.
@@ -200,6 +262,7 @@
     segmentPoint,
     createTrain,
     moveTrain,
+    moveTrains,
     carPositions,
     occupies,
   };

@@ -1,0 +1,17 @@
+<!-- Source of the PNG icons. The train stays inside the middle 80% so it survives round icon masks. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#9bdb76"/>
+  <rect y="186" width="512" height="140" fill="#2388e8"/>
+  <path d="M0 214H512M0 298H512" stroke="#1565c0" stroke-width="20"/>
+  <g fill="#3b4048">
+    <rect x="112" y="166" width="60" height="26" rx="6"/>
+    <rect x="112" y="320" width="60" height="26" rx="6"/>
+    <rect x="270" y="166" width="60" height="26" rx="6"/>
+    <rect x="270" y="320" width="60" height="26" rx="6"/>
+  </g>
+  <path d="M76 184H276C384 184 444 220 444 256S384 328 276 328H76Z" fill="#f4f6f8" stroke="#17324d" stroke-width="12"/>
+  <path d="M82 208H300M82 304H300" stroke="#1f4fbf" stroke-width="18"/>
+  <ellipse cx="348" cy="256" rx="34" ry="30" fill="#17324d"/>
+  <rect x="136" y="234" width="76" height="44" rx="8" fill="#17324d"/>
+  <rect x="148" y="242" width="28" height="28" rx="4" fill="#ffd43b"/>
+</svg>

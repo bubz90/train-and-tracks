@@ -4,9 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Train &amp; Tracks</title>
+  <meta name="theme-color" content="#cdeeff">
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="assets/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
 </head>
 <body>
+  <main id="stage">
+    <canvas id="board" aria-label="Game board"></canvas>
+  </main>
   <aside id="menu">
     <h1>🚄 Train &amp; Tracks</h1>
     <h2>1. Tracks</h2>
@@ -23,25 +30,37 @@
       <button class="item" data-kind="train" data-value="e6"><canvas width="112" height="40"></canvas>Komachi</button>
     </div>
   </aside>
-  <main>
+  <header id="top">
     <div id="controls">
       <button id="go" disabled>▶️ Go</button>
       <button id="horn">📣 Horn</button>
       <button id="sound" aria-pressed="true">🔊 Sound on</button>
+      <button id="music" aria-pressed="true">🎵 Music on</button>
       <button id="example">⭐ Example</button>
       <button id="clear">🗑️ Clear</button>
+      <button id="install" hidden>📲 Install</button>
     </div>
     <p id="message" role="status">Drag a track from the menu onto the grass!</p>
-    <canvas id="board" aria-label="Game board"></canvas>
-    <p class="help">Tap a track to turn it. Drag a track to move it. Drag it off the board to remove it.</p>
+  </header>
+  <div id="zoom">
+    <button type="button" data-step="1" aria-label="Zoom in">➕</button>
+    <input type="range" min="0.5" max="2" step="0.05" value="1" aria-label="Zoom">
+    <button type="button" data-step="-1" aria-label="Zoom out">➖</button>
+  </div>
+  <footer id="footer">
+    <p>Drag the grass or use arrow keys to move the map. Tap a track to turn it. Drag a track to move it, or back to the menu to remove it.</p>
     <p class="credits">
       Sounds from <a href="https://github.com/OpenTTD/OpenSFX">OpenSFX</a>
       (<a href="assets/sounds/CREDITS.md">credits</a>,
       <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>).
     </p>
-  </main>
+  </footer>
   <script src="vendor/kaplay.js"></script>
   <script src="src/track.js"></script>
+  <script src="src/view.js"></script>
+  <script src="src/save.js"></script>
+  <script src="src/audio.js"></script>
   <script src="src/game.js"></script>
+  <script src="src/install.js"></script>
 </body>
 </html>
