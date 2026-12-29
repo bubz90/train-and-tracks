@@ -16,6 +16,7 @@ const FILES = [
   "src/audio.js",
   "src/game.js",
   "src/install.js",
+  "src/wake-lock.js",
   "assets/icons/icon-180.png",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png",

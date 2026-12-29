@@ -35,6 +35,9 @@ To remove a track, use the eraser. Tap a train to have the camera follow it;
 yourself, lets go. **Music** and
 **Sound** switch the audio; it starts after your first click or key press.
 The number in the top-right corner shows the frames per second.
+While the game is visible, it asks the browser to keep the screen awake.
+This depends on browser support and device settings; it may be unavailable
+in some browsers or when the device is low on power.
 
 The game is saved in your browser as you play, so it is still there after a
 reload. **Clear** starts again. To keep a board for later, press **💾 Save**;
