@@ -1201,7 +1201,7 @@
     if (met) say("Toot! Going back!");
     if (arrived && soundOn) Synth.chime();
     // Let a toot finish rather than starting it over for the next pair.
-    if (Track.newMeeting(trains, meetings) && sounds.horn.paused) playSound("horn");
+    // if (Track.newMeeting(trains, meetings) && sounds.horn.paused) playSound("horn");
     if (!moved) return;
     clackDistance += Math.max(...trains.map((train) => TRAINS[train.style].speed)) * dt;
     if (clackDistance >= CLACK_EVERY) {
