@@ -8,12 +8,20 @@
   const PAN_SPEED = 600; // screen pixels per second
   const CLACK_EVERY = 1; // cells the train travels between "kacha" sounds
 
+  // Metro lines are told apart by their stripe colour.
+  const metro = (stripe) => ({ body: "#f4f6f8", roof: "#26384a", stripe, kind: "metro", speed: 2.2 });
+
   // Add a train here (and a button in index.html) to make a new one.
   const TRAINS = {
     n700s: { body: "#f4f6f8", roof: "#f4f6f8", stripe: "#1f4fbf", speed: 3.8 },
     e5: { body: "#f4f6f8", roof: "#0f8f7e", stripe: "#ef5da8", speed: 4 },
     e6: { body: "#f4f6f8", roof: "#d81f3c", stripe: "#8a8f99", speed: 3.5 },
-    metro: { body: "#f4f6f8", roof: "#26384a", stripe: "#e64045", kind: "metro", speed: 2.2 },
+    metro: metro("#e64045"), // the red line
+    "metro-orange": metro("#f7931d"),
+    "metro-yellow": metro("#f5c400"),
+    "metro-green": metro("#1faa59"),
+    "metro-blue": metro("#1e88e5"),
+    "metro-purple": metro("#8e5bc0"),
     steam: { body: "#c48c45", roof: "#263238", stripe: "#a83d32", kind: "steam", speed: 1.1 },
   };
 
@@ -254,8 +262,8 @@
         ...wheels(-18, 8),
         rounded("#17324d", -26, -13.5, 52, 27, 5),
         rounded(style.body, -24.5, -12, 49, 24, 4),
-        box(style.stripe, -24.5, -10, 49, 3),
-        box(style.stripe, -24.5, 7, 49, 3),
+        box(style.stripe, -24.5, -10.5, 49, 4.5),
+        box(style.stripe, -24.5, 6, 49, 4.5),
         rounded("#c5ced6", -19, -6, 38, 12, 3),
         // Air conditioning units on the roof.
         ...[-15, 5].flatMap((x) => [

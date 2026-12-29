@@ -34,6 +34,8 @@ h1 { margin: 0 0 8px; font-size: 1.3rem; }
 .menu-tab:focus-visible { outline: 3px solid #2588e8; outline-offset: 1px; }
 .menu-panel[hidden] { display: none; }
 .items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#trains-panel h2 { margin: 8px 0 4px; font-size: 0.9rem; }
+#trains-panel h2:first-child { margin-top: 0; }
 
 button {
   font: inherit;
@@ -58,6 +60,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   touch-action: none;
 }
 .item canvas { max-width: 100%; pointer-events: none; }
+/* The train list is long: swiping up or down scrolls it, swiping sideways drags a train. */
+#trains-panel .item { touch-action: pan-y; }
 .item.selected { background: #ffe066; }
 .icon { font-size: 2.6rem; line-height: 64px; }
 

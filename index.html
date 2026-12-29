@@ -32,12 +32,24 @@
       </div>
     </div>
     <div class="menu-panel" id="trains-panel" role="tabpanel" aria-labelledby="trains-tab" hidden>
-      <div class="items">
+      <h2 id="high-speed-heading">High speed</h2>
+      <div class="items" role="group" aria-labelledby="high-speed-heading">
         <button class="item" data-kind="train" data-value="n700s"><canvas width="112" height="40"></canvas>N700S</button>
         <button class="item" data-kind="train" data-value="e5"><canvas width="112" height="40"></canvas>Hayabusa</button>
         <button class="item" data-kind="train" data-value="e6"><canvas width="112" height="40"></canvas>Komachi</button>
-        <button class="item" data-kind="train" data-value="metro"><canvas width="112" height="40"></canvas>Japan Metro</button>
-        <button class="item" data-kind="train" data-value="steam"><canvas width="112" height="40"></canvas>Steam train</button>
+      </div>
+      <h2 id="metro-heading">Metro</h2>
+      <div class="items" role="group" aria-labelledby="metro-heading">
+        <button class="item" data-kind="train" data-value="metro"><canvas width="112" height="40"></canvas>Red</button>
+        <button class="item" data-kind="train" data-value="metro-orange"><canvas width="112" height="40"></canvas>Orange</button>
+        <button class="item" data-kind="train" data-value="metro-yellow"><canvas width="112" height="40"></canvas>Yellow</button>
+        <button class="item" data-kind="train" data-value="metro-green"><canvas width="112" height="40"></canvas>Green</button>
+        <button class="item" data-kind="train" data-value="metro-blue"><canvas width="112" height="40"></canvas>Blue</button>
+        <button class="item" data-kind="train" data-value="metro-purple"><canvas width="112" height="40"></canvas>Purple</button>
+      </div>
+      <h2 id="other-heading">Others</h2>
+      <div class="items" role="group" aria-labelledby="other-heading">
+        <button class="item" data-kind="train" data-value="steam"><canvas width="112" height="40"></canvas>Steam</button>
       </div>
     </div>
     <div class="menu-panel" id="props-panel" role="tabpanel" aria-labelledby="props-tab" hidden>
