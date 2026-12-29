@@ -9,7 +9,7 @@ Open `index.html` in a modern web browser (Chrome, Edge, Firefox or Safari).
 There is nothing to install or build.
 
 1. Drag tracks (straight, station, corner, cross) from the menu onto the grass.
-   Tap a track to turn it, drag it to move it, or use the eraser.
+   Tap a track to turn it, or use the eraser to remove it.
    A Y switch has one way in and two ways out (straight or a 90° corner).
    Trains take turns, and the yellow arrow shows where the next one will go.
    Trains coming back from either way out rejoin the way in. Keep tapping to
@@ -24,9 +24,11 @@ There is nothing to install or build.
    the end of the line, waits behind the train in front, and turns back if it
    meets one head-on.
 
-Drag empty grass, or use the arrow keys, to move around the map, and use the
-slider on the right, or its **➕** and **➖** buttons, to zoom.
-To remove a track, use the eraser or drag it back onto the menu. **Music** and
+Drag empty grass or track, or use the arrow keys, to move around the map, and use
+the slider on the right, or its **➕** and **➖** buttons, to zoom.
+To remove a track, use the eraser. Tap a train to have the camera follow it;
+**🎥 Stop following**, clicking anywhere else on the map, or moving the map
+yourself, lets go. **Music** and
 **Sound** switch the audio; it starts after your first click or key press.
 
 The game is saved in your browser as you play, so it is still there after a

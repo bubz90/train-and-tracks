@@ -48,6 +48,7 @@ button {
   cursor: pointer;
 }
 button:disabled { opacity: 0.45; cursor: default; }
+#follow[aria-pressed="true"] { background: #ffe066; }
 
 .item {
   display: flex;

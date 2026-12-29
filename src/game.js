@@ -37,6 +37,8 @@
   const board = document.getElementById("board");
   const message = document.getElementById("message");
   const goButton = document.getElementById("go");
+  const followButton = document.getElementById("follow");
+  let followed = null; // the train the camera stays on
   const soundButton = document.getElementById("sound");
   const musicButton = document.getElementById("music");
   const zoomSlider = document.querySelector("#zoom input");
@@ -70,6 +72,15 @@
     goButton.textContent = running ? "⏸️ Stop" : "▶️ Go";
     if (running) playSound("motor");
     else sounds.motor.pause();
+    // Trains are added and removed through here, so the followed one may be gone.
+    follow(trains.includes(followed) ? followed : null);
+  }
+
+  function follow(train) {
+    followed = train;
+    followButton.disabled = trains.length === 0;
+    followButton.textContent = followed ? "🎥 Stop following" : "🎥 Follow";
+    followButton.setAttribute("aria-pressed", String(followed !== null));
   }
 
   // ---------- Shapes ----------
@@ -441,32 +452,15 @@
     }
   }
 
-  function tap(cell) {
-    if (trainOn(cell)) {
+  function tap(cell, train = trainAt(cell)) {
+    if (train && trains.includes(train)) {
+      follow(train);
       playSound("horn");
-      say("Toot toot!");
+      say("Toot toot! Following this train.");
     } else if (pieceAt(cell)) {
       Track.turnPiece(pieceAt(cell));
       playSound("place");
     }
-  }
-
-  // Moves a track already on the board; dropping it outside removes it.
-  function moveTrack(from, to) {
-    if (trainOn(from) || (inside(to) && trainOn(to))) return refuseBusy();
-    const piece = pieceAt(from);
-    if (!inside(to)) return erase(from);
-    if (["tree", "house", "building"].includes(propAt(to)?.type)) {
-      say("Move that prop before placing a track.");
-      return;
-    }
-    if (pieceAt(to)) {
-      say("There is already a track there.");
-      return;
-    }
-    grid.delete(Track.key(from.x, from.y));
-    grid.set(Track.key(to.x, to.y), piece);
-    playSound("place");
   }
 
   function moveProp(from, to) {
@@ -585,8 +579,11 @@
   board.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag) return;
     const cell = cellAt(event);
-    // Dragging anywhere without a track moves the map.
-    startDrag(event, { cell, pan: !pieceAt(cell) && !propAt(cell) });
+    const train = trainAt(cell);
+    if (!train) follow(null); // a click anywhere else lets go of the followed train
+    // Only props can be dragged; dragging anywhere else moves the map.
+    // The train is noted now, as a fast one may have moved on by the time the tap ends.
+    startDrag(event, { cell, pan: !propAt(cell), train });
   });
 
   window.addEventListener("pointermove", (event) => {
@@ -594,6 +591,7 @@
     if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 8) drag.moved = true;
     if (!drag.moved) return;
     if (drag.pan) {
+      follow(null);
       View.pan(camera, drag.lastX - event.clientX, drag.lastY - event.clientY, COLS * CELL, ROWS * CELL);
       drag.lastX = event.clientX;
       drag.lastY = event.clientY;
@@ -603,8 +601,7 @@
     if (!drag.ghost) {
       const picture = drag.item
         ? drag.item.querySelector("canvas, .icon")
-        : (propAt(drag.cell) || pieceAt(drag.cell))
-          && document.querySelector(`[data-kind="${propAt(drag.cell) ? "prop" : "track"}"][data-value="${(propAt(drag.cell) || pieceAt(drag.cell)).type}"] canvas`);
+        : document.querySelector(`[data-kind="prop"][data-value="${propAt(drag.cell)?.type}"] canvas`);
       if (!picture) return;
       drag.ghost = picture.cloneNode(true);
       drag.ghost.id = "ghost";
@@ -617,7 +614,7 @@
 
   window.addEventListener("pointerup", (event) => {
     if (!drag || event.pointerId !== drag.id) return;
-    const { item, cell: from, moved, pan } = drag;
+    const { item, cell: from, moved, pan, train } = drag;
     // The panels float over the board, so check what is really under the pointer.
     const over = document.elementFromPoint(event.clientX, event.clientY);
     const to = over === board ? cellAt(event) : null;
@@ -637,18 +634,21 @@
       if (!to && !over?.closest("#menu")) return;
       if (selected && selected.dataset.kind === "erase") erase(from);
       else if (propAt(from)) moveProp(from, to);
-      else if (pieceAt(from)) moveTrack(from, to);
     } else if (selected && selected.dataset.value !== pieceAt(from)?.type) {
       // Put a train down once placed; tracks and the eraser stay picked.
       if (use(selected, from)) select(null);
     } else {
-      tap(from); // also turns a track when the same kind of piece is picked
+      tap(from, train); // also turns a track when the same kind of piece is picked
     }
   });
 
   window.addEventListener("pointercancel", endDrag);
 
   goButton.addEventListener("click", () => setRunning(!running));
+  followButton.addEventListener("click", () => {
+    follow(followed ? null : trains[0]);
+    if (followed) say("Tap another train to follow it.");
+  });
   document.getElementById("horn").addEventListener("click", () => playSound("horn"));
   document.getElementById("example").addEventListener("click", loadExample);
   document.getElementById("clear").addEventListener("click", () => {
@@ -878,7 +878,14 @@
       dx += ARROWS[arrow][0];
       dy += ARROWS[arrow][1];
     }
+    if (held.size) follow(null);
     View.pan(camera, dx * PAN_SPEED * dt, dy * PAN_SPEED * dt, COLS * CELL, ROWS * CELL);
+    if (followed) {
+      // Glide to the middle car, which does not jump when the train turns back.
+      const car = Track.carPositions(followed)[1];
+      const ease = Math.min(1, dt * 8);
+      View.pan(camera, (car.x * CELL - camera.x) * ease, (car.y * CELL - camera.y) * ease, COLS * CELL, ROWS * CELL);
+    }
     updateSmoke(dt);
 
     if (!running) return;
