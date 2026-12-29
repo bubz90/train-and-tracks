@@ -1,4 +1,4 @@
-// Background music and rail clacks, made with the Web Audio API (no sound files).
+// Background music, rail clacks and the station chime, made with the Web Audio API (no sound files).
 (function (root) {
   "use strict";
 
@@ -20,6 +20,7 @@
   let musicOn = true;
   let step = 0;
   let nextTime = 0;
+  let chimeEnd = 0;
 
   const frequency = (note) => 440 * 2 ** ((note - 69) / 12);
 
@@ -46,8 +47,8 @@
     if (nextTime < context.currentTime) nextTime = context.currentTime + 0.05;
     while (nextTime < context.currentTime + 0.2) {
       const note = MELODY[step % MELODY.length];
-      if (note) tone("triangle", frequency(note), musicBus, nextTime, BEAT * 1.6, 0.09);
-      if (step % 4 === 0) tone("sine", frequency(BASS[step / 4]), musicBus, nextTime, BEAT * 3.5, 0.12);
+      if (note) tone("triangle", frequency(note), musicBus, nextTime, BEAT * 1.6, 0.18);
+      if (step % 4 === 0) tone("sine", frequency(BASS[step / 4]), musicBus, nextTime, BEAT * 3.5, 0.24);
       step = (step + 1) % MELODY.length;
       nextTime += BEAT;
     }
@@ -86,9 +87,20 @@
       filter.type = "bandpass";
       filter.frequency.value = hertz;
       filter.connect(context.destination);
-      envelope(source, filter, time, 0.07, 0.7);
-      tone("sine", hertz / 10, context.destination, time, 0.08, 0.3);
+      envelope(source, filter, time, 0.07, 0.12);
+      tone("sine", hertz / 10, context.destination, time, 0.08, 0.05);
     });
+  }
+
+  // "Ding-dong-ding": a train has pulled into a station.
+  function chime() {
+    if (!context || context.state !== "running" || context.currentTime < chimeEnd) return;
+    [76, 72, 79].forEach((note, i) => {
+      const time = context.currentTime + i * 0.22;
+      tone("sine", frequency(note), context.destination, time, 0.7, 0.25);
+      tone("sine", frequency(note + 12), context.destination, time, 0.35, 0.06);
+    });
+    chimeEnd = context.currentTime + 1.2; // one at a time, however many trains arrive
   }
 
   // Timers are slowed down in hidden tabs, so pause instead of stuttering.
@@ -98,5 +110,5 @@
     else context.resume();
   });
 
-  root.Synth = { unlock, setMusic, clack };
+  root.Synth = { unlock, setMusic, clack, chime };
 })(this);

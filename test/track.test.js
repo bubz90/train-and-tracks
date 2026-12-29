@@ -68,12 +68,18 @@ test("side-by-side station tiles share one stop at the last tile", () => {
   grid.set(Track.key(4, 0), { type: "station", rot: 0 });
   const train = Track.createTrain(grid, 0, 0);
   assert.ok(train);
+  let arrivals = 0;
   for (let i = 0; i < 100 && !train.stationStop; i++) {
-    Track.moveTrains(grid, [train], 0.11, 0.05);
+    if (Track.moveTrains(grid, [train], 0.11, 0.05).arrived) arrivals++;
   }
   assert.strictEqual(train.stationStop?.cell, Track.key(4, 0));
   assert.ok(Math.abs(train.head - train.trail.length) < 1e-9);
   assert.ok(Track.occupies(train, 4, 0));
+  // The arrival is reported on the update after it pulls in, and only once.
+  for (let i = 0; i < 10; i++) {
+    if (Track.moveTrains(grid, [train], 0.11, 0.05).arrived) arrivals++;
+  }
+  assert.strictEqual(arrivals, 1);
 });
 
 test("corner path starts and ends on the cell edges", () => {

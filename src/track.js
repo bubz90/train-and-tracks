@@ -236,13 +236,16 @@
   // Moves all the trains. A train waits behind another one; trains that would
   // wait forever, such as two meeting head-on, turn back if they have room.
   function moveTrains(grid, trains, distance, dt = typeof distance === "number" ? distance : 0) {
-    const result = { moved: false, ended: false, met: false };
+    const result = { moved: false, ended: false, met: false, arrived: false };
     const stopped = new Set();
     for (const train of trains) {
       const atStation = stationAtFront(grid, train);
       const station = atStation && train.head >= atStation.end - 1e-9 ? atStation.cell : null;
       if (train.stationStop && train.stationStop.cell !== station) delete train.stationStop;
-      if (station && !train.stationStop) train.stationStop = { cell: station, remaining: 1 };
+      if (station && !train.stationStop) {
+        train.stationStop = { cell: station, remaining: 1 };
+        result.arrived = true;
+      }
       if (train.stationStop && train.stationStop.remaining > 0) {
         train.stationStop.remaining = Math.max(0, train.stationStop.remaining - dt);
         stopped.add(train);

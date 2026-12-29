@@ -75,6 +75,7 @@
   }
   sounds.motor.loop = true;
   sounds.motor.volume = 0.2; // quiet enough to hear the rail clacks
+  sounds.horn.volume = 0.35; // it toots often, whenever trains meet
 
   function playSound(name) {
     if (!soundOn) return;
@@ -711,13 +712,17 @@
   window.addEventListener("keyup", (event) => held.delete(event.key));
   window.addEventListener("blur", () => held.clear());
   zoomSlider.addEventListener("input", () => { camera.zoom = Number(zoomSlider.value); });
-  for (const button of document.querySelectorAll("#zoom button")) {
+  for (const button of document.querySelectorAll("#zoom button[data-step]")) {
     button.addEventListener("click", () => {
       // Two slider steps of 0.05 make 10%. The slider stops at its own limits.
       zoomSlider.stepUp(2 * Number(button.dataset.step));
       camera.zoom = Number(zoomSlider.value);
     });
   }
+  document.getElementById("center").addEventListener("click", () => {
+    follow(null);
+    Object.assign(camera, { x: (COLS * CELL) / 2, y: (ROWS * CELL) / 2 });
+  });
 
   // ---------- Saving ----------
 
@@ -1061,7 +1066,7 @@
     updateSmoke(dt);
 
     if (!running) return;
-    const { moved, ended, met } = Track.moveTrains(
+    const { moved, ended, met, arrived } = Track.moveTrains(
       grid,
       trains,
       (train) => TRAINS[train.style].speed * dt,
@@ -1072,6 +1077,7 @@
       say("End of the line. Going back!");
     }
     if (met) say("Toot! Going back!");
+    if (arrived && soundOn) Synth.chime();
     // Let a toot finish rather than starting it over for the next pair.
     if (Track.newMeeting(trains, meetings) && sounds.horn.paused) playSound("horn");
     if (!moved) return;
