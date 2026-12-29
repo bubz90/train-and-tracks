@@ -205,7 +205,7 @@
 
   // Moves all the trains. A train waits behind another one; trains that would
   // wait forever, such as two meeting head-on, turn back if they have room.
-  function moveTrains(grid, trains, distance, dt = distance) {
+  function moveTrains(grid, trains, distance, dt = typeof distance === "number" ? distance : 0) {
     const result = { moved: false, ended: false, met: false };
     const stopped = new Set();
     for (const train of trains) {
@@ -224,7 +224,8 @@
       const last = trail[trail.length - 1];
       const blocked = (x, y) => otherTrainAt(trains, train, { x, y }) !== undefined;
       const target = nextStation(grid, train);
-      const step = target ? Math.min(distance, Math.max(0, target.end - train.head)) : distance;
+      const trainDistance = typeof distance === "function" ? distance(train) : distance;
+      const step = target ? Math.min(trainDistance, Math.max(0, target.end - train.head)) : trainDistance;
       if (step > 1e-9 && moveTrain(grid, train, step, blocked)) result.ended = true;
       if (train.head !== head || train.trail[train.trail.length - 1] !== last) result.moved = true;
     }

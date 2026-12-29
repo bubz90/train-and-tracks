@@ -152,6 +152,19 @@ test("a train waits behind a slower one", () => {
   assert.deepStrictEqual(cellsOf(back, 12, 1), ["3,0", "4,0", "5,0"]);
 });
 
+test("trains can move at different speeds in the same update", () => {
+  const grid = row(20);
+  const fast = { ...Track.createTrain(grid, 3, 0), speed: 4 };
+  const slow = { ...Track.createTrain(grid, 15, 0, [fast]), speed: 1 };
+  const before = [fast, slow].map((train) => Track.carPositions(train)[0]);
+  Track.moveTrains(grid, [fast, slow], (train) => train.speed * 0.05, 0.05);
+  const traveled = [fast, slow].map((train, i) => {
+    const after = Track.carPositions(train)[0];
+    return Math.hypot(after.x - before[i].x, after.y - before[i].y);
+  });
+  assert.ok(traveled[0] > traveled[1]);
+});
+
 test("trains meeting head-on both turn back", () => {
   const grid = row(12);
   const left = Track.createTrain(grid, 0, 0);

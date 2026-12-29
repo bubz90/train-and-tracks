@@ -5,15 +5,16 @@
   const CELL = 64;
   const COLS = 40;
   const ROWS = 28;
-  const SPEED = 2.2; // cells per second
   const PAN_SPEED = 600; // screen pixels per second
   const CLACK_EVERY = 1; // cells the train travels between "kacha" sounds
 
   // Add a train here (and a button in index.html) to make a new one.
   const TRAINS = {
-    n700s: { body: "#f4f6f8", roof: "#f4f6f8", stripe: "#1f4fbf" },
-    e5: { body: "#f4f6f8", roof: "#0f8f7e", stripe: "#ef5da8" },
-    e6: { body: "#f4f6f8", roof: "#d81f3c", stripe: "#8a8f99" },
+    n700s: { body: "#f4f6f8", roof: "#f4f6f8", stripe: "#1f4fbf", speed: 3.8 },
+    e5: { body: "#f4f6f8", roof: "#0f8f7e", stripe: "#ef5da8", speed: 4 },
+    e6: { body: "#f4f6f8", roof: "#d81f3c", stripe: "#8a8f99", speed: 3.5 },
+    metro: { body: "#f4f6f8", roof: "#26384a", stripe: "#e64045", kind: "metro", speed: 2.2 },
+    steam: { body: "#c48c45", roof: "#263238", stripe: "#a83d32", kind: "steam", speed: 1.1 },
   };
 
   const grid = new Map(); // "x,y" -> { type, rot }
@@ -203,6 +204,61 @@
       color,
       points: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]],
     });
+    const circle = (color, x, y, radius) => ({
+      color,
+      points: Array.from({ length: 12 }, (_, i) => [
+        x + radius * Math.cos((i * Math.PI) / 6),
+        y + radius * Math.sin((i * Math.PI) / 6),
+      ]),
+    });
+    const orient = (shapes) => {
+      if (nose === "back") {
+        for (const shape of shapes) shape.points = shape.points.map(([x, y]) => [-x, y]);
+      }
+      return shapes;
+    };
+    if (style.kind === "metro") {
+      return orient([
+        ...[-18, 8].map((x) => circle("#34383d", x, 12, 4)),
+        box("#17324d", -26, -12, 52, 24),
+        box(style.body, -24, -10, 48, 20),
+        box(style.roof, -21, -9, 42, 6),
+        box(style.stripe, -24, -2, 48, 4),
+        ...[-16, -5, 7].map((x) => box("#a7e4f3", x, -7, 7, 5)),
+        box("#e3edf2", 2, -8, 5, 18),
+        ...(nose === "front" ? [
+          box("#17324d", 17, -7, 6, 7),
+          box("#ffd34e", 21, 4, 3, 3),
+        ] : []),
+      ]);
+    }
+    if (style.kind === "steam") {
+      const wheels = [-18, -4, 11].map((x) => circle("#34383d", x, 11, 5));
+      if (nose === "front") {
+        return orient([
+          ...wheels,
+          box("#202a30", -23, 3, 44, 7),
+          box("#263238", -23, -15, 15, 19),
+          box(style.body, -20, -12, 9, 11),
+          {
+            color: "#263238",
+            points: [[-8, -8], [10, -8], [17, -3], [17, 4], [-8, 4]],
+          },
+          box(style.stripe, -8, 1, 22, 3),
+          box("#202a30", 7, -16, 7, 8),
+          circle("#ffd34e", 17, -2, 3),
+        ]);
+      }
+      return orient([
+        ...wheels,
+        box("#202a30", -25, 4, 50, 6),
+        box("#263238", -25, -12, 50, 17),
+        box(style.body, -23, -10, 46, 13),
+        box(style.roof, -25, -13, 50, 4),
+        box(style.stripe, -23, 1, 46, 3),
+        ...[-17, -6, 5, 16].map((x) => box("#a7e4f3", x, -8, 7, 6)),
+      ]);
+    }
     const shapes = [
       // Toy wheels poking out on both sides.
       ...[-18, 6].flatMap((x) => [-15.5, 11.5].map((y) => box("#3b4048", x, y, 10, 4))),
@@ -227,10 +283,7 @@
     } else {
       shapes.push(box("#17324d", -16, -3, 9, 6), box("#17324d", 7, -3, 9, 6));
     }
-    if (nose === "back") {
-      for (const shape of shapes) shape.points = shape.points.map(([x, y]) => [-x, y]);
-    }
-    return shapes;
+    return orient(shapes);
   }
 
   // Draws shapes on a menu picture.
@@ -728,7 +781,12 @@
     View.pan(camera, dx * PAN_SPEED * dt, dy * PAN_SPEED * dt, COLS * CELL, ROWS * CELL);
 
     if (!running) return;
-    const { moved, ended, met } = Track.moveTrains(grid, trains, SPEED * dt, dt);
+    const { moved, ended, met } = Track.moveTrains(
+      grid,
+      trains,
+      (train) => TRAINS[train.style].speed * dt,
+      dt,
+    );
     if (ended) {
       playSound("passby");
       say("End of the line. Going back!");
@@ -738,7 +796,7 @@
       say("Toot! Going back!");
     }
     if (!moved) return;
-    clackDistance += SPEED * dt;
+    clackDistance += Math.max(...trains.map((train) => TRAINS[train.style].speed)) * dt;
     if (clackDistance >= CLACK_EVERY) {
       clackDistance -= CLACK_EVERY;
       if (soundOn) Synth.clack();
