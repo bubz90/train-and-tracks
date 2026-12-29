@@ -12,7 +12,7 @@ There is nothing to install or build.
    Tap a track to turn it, drag it to move it, or use the eraser.
 2. Drag a train (N700S, Hayabusa, Komachi, Japan Metro or Steam train) onto at
    least 3 joined tracks. Shinkansen are fastest, metro trains are moderate and
-   steam trains are slowest.
+   steam trains are slowest, puffing smoke as they go.
 3. Add trees, houses, buildings and tunnels to decorate your map.
    Trees, houses and buildings need an empty cell; tunnels can sit on tracks.
 4. Watch them go! A train stops for one second at each station, turns back at

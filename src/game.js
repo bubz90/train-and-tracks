@@ -21,6 +21,10 @@
   const props = new Map(); // "x,y" -> { type }
   let trains = []; // each is { trail, head, style }
   let running = false;
+  let puffs = []; // smoke, each is { x, y, age } in cells and seconds
+  let puffIn = 0;
+  const PUFF_EVERY = 0.3;
+  const PUFF_LIFE = 1.8;
 
   const board = document.getElementById("board");
   const message = document.getElementById("message");
@@ -217,51 +221,90 @@
       }
       return shapes;
     };
+    // A box with its corners cut off.
+    const rounded = (color, x, y, width, height, cut) => ({
+      color,
+      points: [
+        [x + cut, y], [x + width - cut, y], [x + width, y + cut], [x + width, y + height - cut],
+        [x + width - cut, y + height], [x + cut, y + height], [x, y + height - cut], [x, y + cut],
+      ],
+    });
+    // Toy wheels poking out on both sides.
+    const wheels = (...xs) =>
+      xs.flatMap((x) => [-15.5, 11.5].map((y) => box("#3b4048", x, y, 10, 4)));
+    const coupler = box("#6b727c", -29, -3, 4, 6);
     if (style.kind === "metro") {
-      return orient([
-        ...[-18, 8].map((x) => circle("#34383d", x, 12, 4)),
-        box("#17324d", -26, -12, 52, 24),
-        box(style.body, -24, -10, 48, 20),
-        box(style.roof, -21, -9, 42, 6),
-        box(style.stripe, -24, -2, 48, 4),
-        ...[-16, -5, 7].map((x) => box("#a7e4f3", x, -7, 7, 5)),
-        box("#e3edf2", 2, -8, 5, 18),
-        ...(nose === "front" ? [
-          box("#17324d", 17, -7, 6, 7),
-          box("#ffd34e", 21, 4, 3, 3),
-        ] : []),
-      ]);
+      const shapes = [
+        ...wheels(-18, 8),
+        rounded("#17324d", -26, -13.5, 52, 27, 5),
+        rounded(style.body, -24.5, -12, 49, 24, 4),
+        box(style.stripe, -24.5, -10, 49, 3),
+        box(style.stripe, -24.5, 7, 49, 3),
+        rounded("#c5ced6", -19, -6, 38, 12, 3),
+        // Air conditioning units on the roof.
+        ...[-15, 5].flatMap((x) => [
+          box(style.roof, x, -4.5, 10, 9),
+          box("#8fa0ad", x + 2, -2.5, 6, 1.5),
+          box("#8fa0ad", x + 2, 1, 6, 1.5),
+        ]),
+      ];
+      if (nose) {
+        const lamp = nose === "front" ? "#ffd34e" : "#e64045";
+        shapes.push(
+          rounded(style.roof, 17, -10, 7, 20, 3),
+          box(lamp, 22, -8, 3, 4),
+          box(lamp, 22, 4, 3, 4),
+          coupler,
+        );
+      } else {
+        // Pantograph on the middle car.
+        shapes.push(
+          box("#34383d", -3, -0.75, 6, 1.5),
+          box("#34383d", -4.5, -5, 2, 10),
+          box("#34383d", 2.5, -5, 2, 10),
+        );
+      }
+      return orient(shapes);
     }
     if (style.kind === "steam") {
-      const wheels = [-18, -4, 11].map((x) => circle("#34383d", x, 11, 5));
       if (nose === "front") {
-        return orient([
-          ...wheels,
-          box("#202a30", -23, 3, 44, 7),
-          box("#263238", -23, -15, 15, 19),
-          box(style.body, -20, -12, 9, 11),
-          {
-            color: "#263238",
-            points: [[-8, -8], [10, -8], [17, -3], [17, 4], [-8, 4]],
-          },
-          box(style.stripe, -8, 1, 22, 3),
-          box("#202a30", 7, -16, 7, 8),
-          circle("#ffd34e", 17, -2, 3),
-        ]);
+        return [
+          ...wheels(-21, -7, 7),
+          box("#202a30", -26, -13.5, 49, 27),
+          // Buffer beam and buffers.
+          box(style.stripe, 22, -13, 4, 26),
+          circle("#6b727c", 27, -9, 3),
+          circle("#6b727c", 27, 9, 3),
+          // Boiler and smokebox.
+          rounded("#3b4a52", -9, -9, 32, 18, 4),
+          box("#5d707a", -9, -4, 27, 3),
+          ...[-7, 8].map((x) => box(style.body, x, -9, 2.5, 18)),
+          rounded("#202a30", 14, -9, 9, 18, 4),
+          // Chimney, seen from above.
+          circle("#8a979e", 16, 0, 6),
+          circle("#11181c", 16, 0, 3.5),
+          circle(style.body, 1, 0, 5),
+          circle("#ffd34e", 24, 0, 3),
+          // Cab roof.
+          rounded("#263238", -26, -13, 18, 26, 3),
+          rounded(style.stripe, -23, -10, 12, 20, 3),
+          box(style.body, -23, -1, 12, 2),
+          coupler,
+        ];
       }
-      return orient([
-        ...wheels,
-        box("#202a30", -25, 4, 50, 6),
-        box("#263238", -25, -12, 50, 17),
-        box(style.body, -23, -10, 46, 13),
-        box(style.roof, -25, -13, 50, 4),
-        box(style.stripe, -23, 1, 46, 3),
-        ...[-17, -6, 5, 16].map((x) => box("#a7e4f3", x, -8, 7, 6)),
-      ]);
+      const shapes = [
+        ...wheels(-18, 8),
+        rounded("#263238", -26, -13.5, 52, 27, 3),
+        rounded(style.stripe, -24, -12, 48, 24, 3),
+        rounded(style.roof, -22, -8, 44, 16, 4),
+        box(style.body, -20, -1, 40, 2),
+        ...[-15, -3, 9].map((x) => box(style.body, x, -3, 6, 6)),
+      ];
+      if (nose) shapes.push(coupler);
+      return orient(shapes);
     }
     const shapes = [
-      // Toy wheels poking out on both sides.
-      ...[-18, 6].flatMap((x) => [-15.5, 11.5].map((y) => box("#3b4048", x, y, 10, 4))),
+      ...wheels(-18, 6),
       body("#17324d", 13.5, 29),
       body(style.body, 12, 27),
       box(style.stripe, -25, -10, nose ? 30 : 50, 3),
@@ -278,7 +321,7 @@
         ]),
       });
       // Coupler to the next car, and the toy's power switch on the lead car.
-      shapes.push(box("#6b727c", -29, -3, 4, 6));
+      shapes.push(coupler);
       if (nose === "front") shapes.push(box("#17324d", -15, -4, 11, 8), box("#ffd43b", -13, -2.5, 4, 5));
     } else {
       shapes.push(box("#17324d", -16, -3, 9, 6), box("#17324d", 7, -3, 9, 6));
@@ -767,6 +810,41 @@
         drawAt(cars[i].x, cars[i].y, cars[i].angle, () => draw(carShapes(TRAINS[train.style], nose), 1));
       }
     }
+    // Drawn last so the smoke floats above every train.
+    for (const puff of puffs) {
+      const t = puff.age / PUFF_LIFE;
+      k.drawCircle({
+        pos: k.vec2(puff.x * CELL, puff.y * CELL),
+        radius: 7 + 13 * t,
+        color: k.Color.fromHex("#ffffff"),
+        opacity: 0.95 * (1 - t),
+      });
+    }
+  }
+
+  function updateSmoke(dt) {
+    for (const puff of puffs) {
+      // A light breeze.
+      puff.x -= 0.12 * dt;
+      puff.y -= 0.25 * dt;
+      puff.age += dt;
+    }
+    puffs = puffs.filter((puff) => puff.age < PUFF_LIFE);
+
+    if (!running) return;
+    puffIn -= dt;
+    if (puffIn > 0) return;
+    puffIn = PUFF_EVERY;
+    for (const train of trains) {
+      if (TRAINS[train.style].kind !== "steam") continue;
+      const [engine] = Track.carPositions(train);
+      const chimney = 16 / CELL; // where carShapes draws it
+      puffs.push({
+        x: engine.x + Math.cos(engine.angle) * chimney,
+        y: engine.y + Math.sin(engine.angle) * chimney,
+        age: 0,
+      });
+    }
   }
 
   k.onUpdate(() => {
@@ -779,6 +857,7 @@
       dy += ARROWS[arrow][1];
     }
     View.pan(camera, dx * PAN_SPEED * dt, dy * PAN_SPEED * dt, COLS * CELL, ROWS * CELL);
+    updateSmoke(dt);
 
     if (!running) return;
     const { moved, ended, met } = Track.moveTrains(
