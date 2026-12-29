@@ -1,7 +1,17 @@
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
 const Track = require("../src/track.js");
 const Examples = require("../src/examples.js");
+
+test("examples fit on the map", () => {
+  const game = fs.readFileSync(path.join(__dirname, "../src/game.js"), "utf8");
+  const [cols, rows] = ["COLS", "ROWS"].map((name) => Number(game.match(new RegExp(`const ${name} = (\\d+)`))[1]));
+  for (const { id, width, height } of Examples.list) {
+    assert.ok(width <= cols && height <= rows, `${id} is bigger than the map`);
+  }
+});
 
 test("example tracks have no loose ends, and their trains keep running", () => {
   for (const { id, width, height } of Examples.list) {
@@ -30,7 +40,12 @@ test("example tracks have no loose ends, and their trains keep running", () => {
     }
     assert.deepStrictEqual(trains.map((train) => train.style), styles);
     assert.ok(visited.every((cells) => cells.size > 5), `${id}: a train is stuck`);
-    if (id === "complex") assert.ok(trains.length >= 10);
+    if (id === "simple") assert.strictEqual(trains.length, 1);
+    if (id === "complex") {
+      const menu = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+      const every = [...menu.matchAll(/data-kind="train" data-value="([^"]+)"/g)].map((match) => match[1]);
+      assert.deepStrictEqual([...styles].sort(), every.sort());
+    }
     for (const train of trains) {
       assert.ok(train.trail.every((segment) => grid.has(Track.key(segment.x, segment.y))));
     }

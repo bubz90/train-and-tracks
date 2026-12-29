@@ -4,7 +4,7 @@
 
   const CELL = 64;
   const COLS = 40;
-  const ROWS = 28;
+  const ROWS = 32;
   const PAN_SPEED = 600; // screen pixels per second
   const CLACK_EVERY = 1; // cells the train travels between "kacha" sounds
 
@@ -16,6 +16,12 @@
     n700s: { body: "#f4f6f8", roof: "#f4f6f8", stripe: "#1f4fbf", speed: 3.8 },
     e5: { body: "#f4f6f8", roof: "#0f8f7e", stripe: "#ef5da8", speed: 4 },
     e6: { body: "#f4f6f8", roof: "#d81f3c", stripe: "#8a8f99", speed: 3.5 },
+    "doctor-yellow": { body: "#ffd21f", roof: "#ffd21f", stripe: "#1f4fbf", speed: 3.6 }, // the track inspector
+    e7: { body: "#f6f1e3", roof: "#2a5caa", stripe: "#c8912f", speed: 3.4 },
+    h5: { body: "#f4f6f8", roof: "#0f8f7e", stripe: "#8e5bc0", speed: 4.1 },
+    e3: { body: "#d5dae1", roof: "#7a4fa0", stripe: "#f5a400", speed: 3.2 },
+    800: { body: "#f4f6f8", roof: "#f4f6f8", stripe: "#c8102e", speed: 3.3 },
+    "pink-ribbon": { body: "#fff0f6", roof: "#ffc2dc", stripe: "#f0428d", bow: "#e8246f", speed: 3.7 },
     metro: metro("#e64045"), // the red line
     "metro-orange": metro("#f7931d"),
     "metro-yellow": metro("#f5c400"),
@@ -357,9 +363,18 @@
       });
       // Coupler to the next car, and the toy's power switch on the lead car.
       shapes.push(coupler);
-      if (nose === "front") shapes.push(box("#17324d", -15, -4, 11, 8), box("#ffd43b", -13, -2.5, 4, 5));
-    } else {
+      if (nose === "front" && !style.bow) shapes.push(box("#17324d", -15, -4, 11, 8), box("#ffd43b", -13, -2.5, 4, 5));
+    } else if (!style.bow) {
       shapes.push(box("#17324d", -16, -3, 9, 6), box("#17324d", 7, -3, 9, 6));
+    }
+    if (style.bow) {
+      // A ribbon tied on the roof of every car.
+      for (const x of nose ? [-10] : [-12, 10]) {
+        for (const side of [-1, 1]) {
+          shapes.push({ color: style.bow, points: [[x, 0], [x + side * 8, -6], [x + side * 8, 6]] });
+        }
+        shapes.push(circle("#ffffff", x, 0, 3.5), circle(style.bow, x, 0, 2.5));
+      }
     }
     return orient(shapes);
   }

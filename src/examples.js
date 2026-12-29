@@ -61,41 +61,56 @@
       height: 6,
       build(track) {
         loop(track, 0, 0, 7, 5);
-        return [];
+        stations(track, 2, 4, 0);
+        return [["n700s", 7, 2]];
       },
     },
 
     complex: {
       name: "Complex example",
       width: 30,
-      height: 21,
+      height: 31,
       build(track, prop) {
-        // A ring around everything, with two stations at the top and a siding at the bottom.
-        loop(track, 0, 0, 29, 19);
-        stations(track, 5, 7, 0);
-        stations(track, 22, 24, 0);
-        siding(track, 12, 17, 19);
+        // A ring around everything, with stations and sidings at the top and bottom.
+        loop(track, 0, 0, 29, 29);
+        for (const y of [0, 29]) {
+          stations(track, 5, 7, y);
+          stations(track, 22, 24, y);
+          siding(track, 12, 17, y);
+        }
 
+        // Station loops and figure-eights, taking turns like a chessboard.
         stationLoop(track, prop, 2, 2);
         figureEight(track, prop, 12, 2);
         stationLoop(track, prop, 19, 2);
         figureEight(track, prop, 2, 11);
         stationLoop(track, prop, 10, 11);
         figureEight(track, prop, 20, 11);
+        stationLoop(track, prop, 2, 20);
+        figureEight(track, prop, 12, 20);
+        stationLoop(track, prop, 19, 20);
 
-        for (const x of [3, 4, 9, 10, 19, 20, 25, 26]) prop(x, 1, "tree");
-        for (const x of [13, 14, 15, 16]) prop(x, 1, "house");
+        for (const x of [3, 4, 9, 10, 19, 20, 25, 26]) {
+          prop(x, 1, "tree");
+          prop(x, 28, "tree");
+        }
+        for (const x of [9, 10, 19, 20]) prop(x, 30, "house");
         for (const x of [13, 16]) prop(x, 10, "building");
-        for (const y of [8, 9, 10]) prop(14, y, "tree");
-        for (const y of [13, 14]) prop(28, y, "tunnel");
+        for (const x of [13, 16]) prop(x, 19, "house");
+        for (const y of [13, 14, 15, 16]) {
+          prop(1, y, "tunnel");
+          prop(28, y, "tunnel");
+        }
 
-        // Trains on the top and right sides of a loop all go the same way round.
+        // One of every train. Those on the top and right sides of a loop go the same way round.
         return [
-          ["e5", 11, 0], ["n700s", 19, 0], ["e6", 29, 10],
-          ["metro", 6, 2], ["steam", 10, 5],
-          ["metro-blue", 23, 2], ["metro-orange", 27, 5],
-          ["metro-green", 14, 11], ["metro-yellow", 18, 14],
-          ["metro-purple", 13, 2], ["n700s", 3, 11], ["e5", 21, 11],
+          // High speed trains share the ring.
+          ["h5", 3, 0], ["e5", 10, 0], ["n700s", 20, 0], ["pink-ribbon", 27, 0],
+          ["doctor-yellow", 29, 7], ["e6", 29, 15], ["e7", 29, 23],
+          // Everyone else has a loop to themselves.
+          ["metro", 6, 2], ["metro-orange", 13, 2], ["metro-yellow", 27, 5],
+          ["metro-green", 3, 11], ["steam", 18, 14], ["metro-blue", 21, 11],
+          ["800", 10, 23], ["metro-purple", 13, 20], ["e3", 27, 23],
         ];
       },
     },

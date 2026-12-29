@@ -15,7 +15,8 @@ There is nothing to install or build.
    Trains coming back from either way out rejoin the way in. Keep tapping to
    get left- and right-turning versions.
 2. Drag a train onto at least 3 joined tracks. The Trains tab has High speed
-   (N700S, Hayabusa, Komachi), Metro (red, orange, yellow, green, blue and
+   (N700S, Hayabusa, Komachi, Hokkaido, Kagayaki, Tsubasa, Tsubame, Doctor
+   Yellow, Pink Ribbon), Metro (red, orange, yellow, green, blue and
    purple lines) and Others (steam train). Shinkansen are fastest, metro trains are moderate and
    steam trains are slowest, puffing smoke as they go.
 3. Add trees, houses, buildings and tunnels to decorate your map.
@@ -37,9 +38,9 @@ reload. **Clear** starts again. To keep a board for later, press **💾 Save**;
 **📂 Load** lists your saves, to open one (replacing the board on screen) or
 delete it.
 
-Not sure how to start? The **📂 Load** menu also has a **Simple example** (a
-loop, ready for your train) and a **Complex example** (12 running trains, with
-stations, Y switches, crossings and scenery).
+Not sure how to start? The **📂 Load** menu also has a **Simple example** (one
+loop with a station and a train) and a **Complex example** (one of every train,
+with stations, Y switches, crossings and scenery).
 
 ## Install as an app
 
