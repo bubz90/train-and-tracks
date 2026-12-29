@@ -781,24 +781,66 @@
     pixelDensity: Math.min(window.devicePixelRatio || 1, 2),
     global: false,
     debug: false,
+    texFilter: "linear",
+    spriteAtlasPadding: 2,
   });
 
-  function draw(shapes, scale) {
-    for (const shape of shapes) {
-      const pts = shape.points.map(([x, y]) => k.vec2(x * scale, y * scale));
-      const color = k.Color.fromHex(shape.color);
-      if (shape.width) k.drawLines({ pts, color, width: shape.width * scale, join: "miter" });
-      else k.drawPolygon({ pts, color });
-    }
+  // ---------- Sprites ----------
+
+  // Drawing every polygon on every frame is far too slow for a full board, so each
+  // kind of track, prop and car is painted once and then stamped as a picture.
+
+  // Picture pixels per board pixel, enough to stay sharp when zoomed in.
+  const SHARP = 2 * Math.min(window.devicePixelRatio || 1, 2);
+  const EDGE = 2; // room around a cell for the smoothed edges of its shapes
+  const TILE = CELL + 2 * EDGE;
+  const CAR = { width: 64, height: 36 };
+
+  function loadPicture(name, width, height, paintPicture) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(width * SHARP);
+    canvas.height = Math.ceil(height * SHARP);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(SHARP, SHARP);
+    paintPicture(ctx);
+    k.loadSprite(name, canvas);
   }
 
-  // Runs `paintAt` with the origin moved to (x, y) and turned by `angle` radians.
-  function drawAt(x, y, angle, paintAt) {
-    k.pushTransform();
-    k.pushTranslate(k.vec2(x * CELL, y * CELL));
-    k.pushRotate((angle * 180) / Math.PI);
-    paintAt();
-    k.popTransform();
+  const trackPicture = ({ type, mirrored, turn }) => `track-${type}-${Boolean(mirrored)}-${Boolean(turn)}`;
+  const carPicture = (style, nose) => `car-${style}-${nose}`;
+
+  const pieces = ["straight", "station", "corner", "cross"].map((type) => ({ type }));
+  for (const mirrored of [false, true]) {
+    for (const turn of [false, true]) pieces.push({ type: "switch", mirrored, turn });
+  }
+  for (const piece of pieces) {
+    loadPicture(trackPicture(piece), TILE, TILE, (ctx) => paint(ctx, trackShapes({ ...piece, rot: 0 }), EDGE, EDGE, CELL));
+  }
+  for (const type of ["tree", "house", "building", "tunnel", "station"]) {
+    loadPicture(`prop-${type}`, TILE, TILE, (ctx) => paint(ctx, propShapes(type), EDGE, EDGE, CELL));
+  }
+  for (const [name, style] of Object.entries(TRAINS)) {
+    for (const nose of ["front", "back", null]) {
+      loadPicture(carPicture(name, nose), CAR.width, CAR.height, (ctx) =>
+        paint(ctx, carShapes(style, nose), CAR.width / 2, CAR.height / 2, 1));
+    }
+  }
+  loadPicture("puff", 40, 40, (ctx) => {
+    ctx.fillStyle = "#ffffff";
+    ctx.arc(20, 20, 20, 0, 2 * Math.PI);
+    ctx.fill();
+  });
+
+  // Stamps a picture centred on (x, y), in cells, turned by `angle` radians.
+  function stamp(sprite, x, y, angle, width, height) {
+    k.drawSprite({
+      sprite,
+      pos: k.vec2(x * CELL, y * CELL),
+      width,
+      height,
+      angle: (angle * 180) / Math.PI,
+      anchor: "center",
+    });
   }
 
   const grass = [k.Color.fromHex("#9bdb76"), k.Color.fromHex("#8fd16a")];
@@ -816,29 +858,46 @@
     // Only the cells on screen need drawing.
     const first = View.toWorld(camera, k.width(), k.height(), 0, 0);
     const last = View.toWorld(camera, k.width(), k.height(), k.width(), k.height());
+    const cells = [];
     for (let y = Math.max(0, Math.floor(first.y / CELL)); y < Math.min(ROWS, last.y / CELL); y++) {
       for (let x = Math.max(0, Math.floor(first.x / CELL)); x < Math.min(COLS, last.x / CELL); x++) {
-        k.drawRect({ pos: k.vec2(x * CELL, y * CELL), width: CELL, height: CELL, color: grass[(x + y) % 2] });
-        const prop = propAt({ x, y });
-        if (prop) drawAt(x, y, 0, () => draw(propShapes(prop.type), CELL));
-        const piece = pieceAt({ x, y });
-        if (piece) drawAt(x, y, 0, () => draw(trackShapes(piece), CELL));
+        cells.push({ x, y });
       }
     }
+    // All the grass goes first: swapping between plain colour and pictures for
+    // every cell would make the graphics card draw them one at a time.
+    for (const { x, y } of cells) {
+      k.drawRect({ pos: k.vec2(x * CELL, y * CELL), width: CELL, height: CELL, color: grass[(x + y) % 2] });
+    }
+    for (const cell of cells) {
+      const { x, y } = cell;
+      const prop = propAt(cell);
+      if (prop) stamp(`prop-${prop.type}`, x + 0.5, y + 0.5, 0, TILE, TILE);
+      const piece = pieceAt(cell);
+      if (piece) stamp(trackPicture(piece), x + 0.5, y + 0.5, (piece.rot * Math.PI) / 2, TILE, TILE);
+    }
+    // A car or puff just off screen may still show, so allow a cell around the edges.
+    const onScreen = ({ x, y }) => x * CELL > first.x - CELL && x * CELL < last.x + CELL
+      && y * CELL > first.y - CELL && y * CELL < last.y + CELL;
     for (const train of trains) {
       const cars = Track.carPositions(train);
       for (let i = cars.length - 1; i >= 0; i--) {
+        if (!onScreen(cars[i])) continue;
         const nose = i === 0 ? "front" : i === cars.length - 1 ? "back" : null;
-        drawAt(cars[i].x, cars[i].y, cars[i].angle, () => draw(carShapes(TRAINS[train.style], nose), 1));
+        stamp(carPicture(train.style, nose), cars[i].x, cars[i].y, cars[i].angle, CAR.width, CAR.height);
       }
     }
     // Drawn last so the smoke floats above every train.
     for (const puff of puffs) {
+      if (!onScreen(puff)) continue;
       const t = puff.age / PUFF_LIFE;
-      k.drawCircle({
+      const size = 2 * (7 + 13 * t);
+      k.drawSprite({
+        sprite: "puff",
         pos: k.vec2(puff.x * CELL, puff.y * CELL),
-        radius: 7 + 13 * t,
-        color: k.Color.fromHex("#ffffff"),
+        width: size,
+        height: size,
+        anchor: "center",
         opacity: 0.95 * (1 - t),
       });
     }
