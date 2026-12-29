@@ -23,7 +23,7 @@ There is nothing to install or build.
    Trees, houses and buildings need an empty cell; tunnels can sit on tracks.
 4. Watch them go! A train stops for one second at each station, turns back at
    the end of the line, waits behind the train in front, and turns back if it
-   meets one head-on.
+   meets one head-on. It toots its horn whenever it comes close to another train.
 
 Drag empty grass or track, or use the arrow keys, to move around the map, and use
 the slider on the right, or its **➕** and **➖** buttons, to zoom.

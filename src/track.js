@@ -18,6 +18,8 @@
   const CAR_COUNT = 3;
   const CAR_SPACING = 0.84;
   const TRAIN_LENGTH = CAR_COUNT * CAR_SPACING;
+  const MEET_WITHIN = 1.5; // cells between cars, enough for neighbouring tracks
+  const PARTED_BEYOND = 2.5;
 
   const opposite = (side) => (side + 2) % 4;
   const key = (x, y) => `${x},${y}`;
@@ -328,8 +330,33 @@
     });
   }
 
+  // True when two trains have just come close to each other. `meetings` remembers who
+  // is still close, and has them move further apart before they can meet again.
+  function newMeeting(trains, meetings) {
+    const cars = trains.map(carPositions);
+    let found = false;
+    for (let i = 0; i < trains.length; i++) {
+      for (let j = i + 1; j < trains.length; j++) {
+        let gap = Infinity;
+        for (const a of cars[i]) {
+          for (const b of cars[j]) gap = Math.min(gap, Math.hypot(a.x - b.x, a.y - b.y));
+        }
+        if (!meetings.has(trains[i])) meetings.set(trains[i], new Set());
+        const close = meetings.get(trains[i]);
+        if (gap <= MEET_WITHIN && !close.has(trains[j])) {
+          close.add(trains[j]);
+          found = true;
+        } else if (gap > PARTED_BEYOND) {
+          close.delete(trains[j]);
+        }
+      }
+    }
+    return found;
+  }
+
   const api = {
     TRAIN_LENGTH,
+    newMeeting,
     key,
     connections,
     exitSide,

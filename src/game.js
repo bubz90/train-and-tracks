@@ -34,6 +34,7 @@
   const grid = new Map(); // "x,y" -> { type, rot }
   const props = new Map(); // "x,y" -> { type }
   let trains = []; // each is { trail, head, style }
+  const meetings = new WeakMap(); // train -> the trains it is close to
   let running = false;
   let puffs = []; // smoke, each is { x, y, age } in cells and seconds
   let puffIn = 0;
@@ -60,7 +61,17 @@
   let musicOn = true;
   const sounds = {};
   for (const name of ["horn", "motor", "passby", "place"]) {
-    sounds[name] = new Audio(`assets/sounds/${name}.wav`);
+    const url = `assets/sounds/${name}.wav`;
+    sounds[name] = new Audio(url);
+    // Some built-in browsers cannot play a file from file:// but can read it, so
+    // hand the player a copy held in memory.
+    sounds[name].addEventListener("error", () => {
+      const request = new XMLHttpRequest();
+      request.responseType = "blob";
+      request.onload = () => { sounds[name].src = URL.createObjectURL(request.response); };
+      request.open("GET", url);
+      request.send();
+    }, { once: true });
   }
   sounds.motor.loop = true;
   sounds.motor.volume = 0.2; // quiet enough to hear the rail clacks
@@ -1060,10 +1071,9 @@
       playSound("passby");
       say("End of the line. Going back!");
     }
-    if (met) {
-      playSound("horn");
-      say("Toot! Going back!");
-    }
+    if (met) say("Toot! Going back!");
+    // Let a toot finish rather than starting it over for the next pair.
+    if (Track.newMeeting(trains, meetings) && sounds.horn.paused) playSound("horn");
     if (!moved) return;
     clackDistance += Math.max(...trains.map((train) => TRAINS[train.style].speed)) * dt;
     if (clackDistance >= CLACK_EVERY) {

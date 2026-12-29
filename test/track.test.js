@@ -209,6 +209,17 @@ test("occupied cells are only those under the train", () => {
   assert.deepStrictEqual(used(), [3, 4, 5]);
 });
 
+test("trains meet once each time they come close", () => {
+  const at = (y) => ({ head: Track.TRAIN_LENGTH, trail: [0, 1, 2].map((x) => ({ x, y, from: 3, to: 1 })) });
+  const meetings = new WeakMap();
+  const [one, two] = [at(0), at(5)];
+  const move = (y) => {
+    for (const segment of two.trail) segment.y = y;
+    return Track.newMeeting([one, two], meetings);
+  };
+  assert.deepStrictEqual([5, 1, 1, 2, 1, 4, 1].map(move), [false, true, false, false, false, false, true]);
+});
+
 test("a switch sends trains straight and round the corner in turn", () => {
   const grid = row(7);
   grid.set(Track.key(3, 0), { type: "switch", rot: 0 });
