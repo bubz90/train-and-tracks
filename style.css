@@ -66,7 +66,13 @@ button:disabled { opacity: 0.45; cursor: default; }
 .item.selected { background: #ffe066; }
 .icon { font-size: 2.6rem; line-height: 64px; }
 
-#stage { position: fixed; inset: 0; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+/* 2.5D: a taller canvas squashed to fit, as if seen from the front. */
+#board.raised {
+  height: calc(100% / var(--tilt)) !important;
+  transform: scaleY(var(--tilt));
+  transform-origin: top;
+}
 /* KAPLAY sets an inline style on its canvas, hence !important. */
 #board {
   display: block;

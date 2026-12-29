@@ -28,6 +28,8 @@ There is nothing to install or build.
 Drag empty grass or track, or use the arrow keys, to move around the map, and use
 the slider on the right, or its **➕** and **➖** buttons, to zoom. **🎯** below it
 brings the middle of the map back to the middle of the screen.
+**🧊 2.5D** switches between a tilted view, where trains, trees and buildings have
+height and shadows, and the flat top view; your choice is remembered.
 To remove a track, use the eraser. Tap a train to have the camera follow it;
 **🎥 Stop following**, clicking anywhere else on the map, or moving the map
 yourself, lets go. **Music** and

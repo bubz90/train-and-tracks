@@ -50,7 +50,37 @@
   const musicButton = document.getElementById("music");
   const zoomSlider = document.querySelector("#zoom input");
 
-  const camera = { x: (COLS * CELL) / 2, y: (ROWS * CELL) / 2, zoom: Number(zoomSlider.value) };
+  const camera = { x: (COLS * CELL) / 2, y: (ROWS * CELL) / 2, zoom: Number(zoomSlider.value), tilt: 1 };
+  // 2.5D: the board is seen from the front, and things on it have height.
+  const TILT = 0.75;
+  const VIEW_KEY = "train-and-tracks-view";
+  const CAR_HEIGHT = 12; // board pixels
+  const viewButton = document.getElementById("view");
+  const raised = () => camera.tilt < 1;
+
+  // The browser does the squashing: KAPLAY would squash a turned picture along
+  // its own length, leaving gaps in the track. So it draws onto a taller canvas.
+  board.parentElement.style.setProperty("--tilt", TILT);
+
+  function setRaised(value) {
+    camera.tilt = value ? TILT : 1;
+    board.classList.toggle("raised", value);
+    viewButton.textContent = value ? "🧊 2.5D on" : "🧊 2.5D off";
+    viewButton.setAttribute("aria-pressed", String(value));
+  }
+  try {
+    setRaised(localStorage.getItem(VIEW_KEY) !== "flat");
+  } catch {
+    setRaised(true);
+  }
+  viewButton.addEventListener("click", () => {
+    setRaised(!raised());
+    try {
+      localStorage.setItem(VIEW_KEY, raised() ? "raised" : "flat");
+    } catch {
+      // Not remembered, which is harmless.
+    }
+  });
   let clackDistance = 0;
 
   const say = (text) => { message.textContent = text; };
@@ -510,7 +540,10 @@
     // Put it in the middle of the screen, zoomed out if it would not fit between the menus.
     const left = Math.max(0, Math.min(COLS - width, Math.floor(camera.x / CELL - width / 2)));
     const top = Math.max(0, Math.min(ROWS - height, Math.floor(camera.y / CELL - height / 2)));
-    const fit = Math.min((board.clientWidth - 320) / (width * CELL), (board.clientHeight - 200) / (height * CELL));
+    const fit = Math.min(
+      (board.clientWidth - 320) / (width * CELL),
+      (board.parentElement.clientHeight - 200) / (height * CELL * camera.tilt),
+    );
     restore({
       ...Examples.create(id, left, top),
       camera: { x: (left + width / 2) * CELL, y: (top + height / 2) * CELL, zoom: Math.min(camera.zoom, Math.max(0.5, fit)) },
@@ -523,10 +556,11 @@
   let selected = null; // menu button picked by tapping it
   let drag = null; // { item } from the menu, or { cell } from the board
 
-  function cellAt(event) {
+  // The cell under the pointer, at ground level or `height` board pixels above it.
+  function cellAt(event, height = 0) {
     const rect = board.getBoundingClientRect();
     const point = View.toWorld(camera, rect.width, rect.height, event.clientX - rect.left, event.clientY - rect.top);
-    return { x: Math.floor(point.x / CELL), y: Math.floor(point.y / CELL) };
+    return { x: Math.floor(point.x / CELL), y: Math.floor((point.y + height) / CELL) };
   }
 
   function use(item, cell) {
@@ -594,7 +628,8 @@
   board.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag) return;
     const cell = cellAt(event);
-    const train = trainAt(cell);
+    // A raised train is drawn above its cell, so look for its roof first.
+    const train = (raised() && trainAt(cellAt(event, CAR_HEIGHT))) || trainAt(cell);
     if (!train) follow(null); // a click anywhere else lets go of the followed train
     // Only props can be dragged; dragging anywhere else moves the map.
     // The train is noted now, as a fast one may have moved on by the time the tap ends.
@@ -937,6 +972,33 @@
         paint(ctx, carShapes(style, nose), CAR.width / 2, CAR.height / 2, 1));
     }
   }
+  // White car outlines, tinted and stacked to give the cars sides in 2.5D.
+  // "base" has the wheels and coupler, "wall" is the body above them.
+  const sidePicture = (part, style, nose) => `${part}-${TRAINS[style].kind || "bullet"}-${nose}`;
+  const sideStyles = new Map(Object.entries(TRAINS).map(([name, style]) => [style.kind || "bullet", name]));
+  for (const name of sideStyles.values()) {
+    for (const nose of ["front", "back", null]) {
+      const shapes = carShapes(TRAINS[name], nose);
+      for (const part of ["base", "wall"]) {
+        const wanted = part === "base" ? shapes : shapes.filter(({ color }) => !["#3b4048", "#6b727c"].includes(color));
+        loadPicture(sidePicture(part, name, nose), CAR.width, CAR.height, (ctx) =>
+          paint(ctx, wanted.map((shape) => ({ ...shape, color: "#ffffff" })), CAR.width / 2, CAR.height / 2, 1));
+      }
+    }
+  }
+
+  const shade = (hex, amount) => {
+    const color = k.Color.fromHex(hex);
+    return k.rgb(color.r * amount, color.g * amount, color.b * amount);
+  };
+  const chassis = k.Color.fromHex("#2b333c");
+  // The layers of a car's side from the ground up, each [height, color].
+  const sides = Object.fromEntries(Object.entries(TRAINS).map(([name, style]) => {
+    const wall = shade(style.kind === "steam" ? style.roof : style.body, style.kind === "steam" ? 1.2 : 0.72);
+    const stripe = shade(style.stripe, 0.85);
+    return [name, [[0, chassis], [2, chassis], [4, wall], [6, stripe], [8, wall], [10, wall]]];
+  }));
+
   loadPicture("puff", 40, 40, (ctx) => {
     ctx.fillStyle = "#ffffff";
     ctx.arc(20, 20, 20, 0, 2 * Math.PI);
@@ -944,7 +1006,7 @@
   });
 
   // Stamps a picture centred on (x, y), in cells, turned by `angle` radians.
-  function stamp(sprite, x, y, angle, width, height) {
+  function stamp(sprite, x, y, angle, width, height, color, opacity = 1) {
     k.drawSprite({
       sprite,
       pos: k.vec2(x * CELL, y * CELL),
@@ -952,7 +1014,38 @@
       height,
       angle: (angle * 180) / Math.PI,
       anchor: "center",
+      color,
+      opacity,
     });
+  }
+
+  const black = k.rgb(0, 0, 0);
+  const trackEdge = k.rgb(90, 100, 120);
+  // How tall each prop stands in 2.5D, compared with its flat picture.
+  const PROP_SIZE = { tree: 1.1, house: 1, building: 1.3, tunnel: 1, station: 1 };
+
+  function drawCar({ style, nose }, { x, y, angle }) {
+    let height = 0;
+    if (raised()) {
+      for (const [level, color] of sides[style]) {
+        const part = level < 4 ? "base" : "wall";
+        stamp(sidePicture(part, style, nose), x, y - level / CELL, angle, CAR.width, CAR.height, color);
+      }
+      height = CAR_HEIGHT;
+    }
+    stamp(carPicture(style, nose), x, y - height / CELL, angle, CAR.width, CAR.height);
+  }
+
+  // Props face the viewer: stretched so the tilt cancels out, with their feet on the ground.
+  function drawProp(type, x, y) {
+    if (!raised()) {
+      stamp(`prop-${type}`, x + 0.5, y + 0.5, 0, TILE, TILE);
+      return;
+    }
+    const size = PROP_SIZE[type];
+    const height = (TILE * size) / camera.tilt;
+    // The bottom of each picture's art is about 0.4 of a cell below its middle.
+    stamp(`prop-${type}`, x + 0.5, y + 0.85 - (0.4 * size) / camera.tilt, 0, TILE * size, height);
   }
 
   const grass = [k.Color.fromHex("#9bdb76"), k.Color.fromHex("#8fd16a")];
@@ -972,12 +1065,18 @@
     k.popTransform();
   });
 
+  // Props on grass stand up in 2.5D; those on a track stay flat so trains can pass.
+  const stands = (cell) => raised() && !pieceAt(cell);
+
   function drawBoard() {
-    // Only the cells on screen need drawing.
-    const first = View.toWorld(camera, k.width(), k.height(), 0, 0);
-    const last = View.toWorld(camera, k.width(), k.height(), k.width(), k.height());
+    // Only the cells on screen need drawing. The canvas itself is not tilted.
+    const flat = { ...camera, tilt: 1 };
+    const first = View.toWorld(flat, k.width(), k.height(), 0, 0);
+    const last = View.toWorld(flat, k.width(), k.height(), k.width(), k.height());
+    // A prop standing just below the screen may still poke into it.
+    const spare = raised() ? CELL : 0;
     const cells = [];
-    for (let y = Math.max(0, Math.floor(first.y / CELL)); y < Math.min(ROWS, last.y / CELL); y++) {
+    for (let y = Math.max(0, Math.floor(first.y / CELL)); y < Math.min(ROWS, (last.y + spare) / CELL); y++) {
       for (let x = Math.max(0, Math.floor(first.x / CELL)); x < Math.min(COLS, last.x / CELL); x++) {
         cells.push({ x, y });
       }
@@ -987,37 +1086,60 @@
     for (const { x, y } of cells) {
       k.drawRect({ pos: k.vec2(x * CELL, y * CELL), width: CELL, height: CELL, color: grass[(x + y) % 2] });
     }
-    for (const cell of cells) {
-      const { x, y } = cell;
-      const prop = propAt(cell);
-      if (prop) stamp(`prop-${prop.type}`, x + 0.5, y + 0.5, 0, TILE, TILE);
-      const piece = pieceAt(cell);
-      if (piece) stamp(trackPicture(piece), x + 0.5, y + 0.5, (piece.rot * Math.PI) / 2, TILE, TILE);
-    }
     // A car or puff just off screen may still show, so allow a cell around the edges.
     const onScreen = ({ x, y }) => x * CELL > first.x - CELL && x * CELL < last.x + CELL
       && y * CELL > first.y - CELL && y * CELL < last.y + CELL;
+    const cars = [];
     for (const train of trains) {
-      const cars = Track.carPositions(train);
-      for (let i = cars.length - 1; i >= 0; i--) {
-        if (!onScreen(cars[i])) continue;
-        const nose = i === 0 ? "front" : i === cars.length - 1 ? "back" : null;
-        stamp(carPicture(train.style, nose), cars[i].x, cars[i].y, cars[i].angle, CAR.width, CAR.height);
+      const positions = Track.carPositions(train);
+      positions.forEach((position, i) => {
+        if (!onScreen(position)) return;
+        const nose = i === 0 ? "front" : i === positions.length - 1 ? "back" : null;
+        cars.push({ style: train.style, nose, position });
+      });
+    }
+    // The last car goes first, so the front of a train lies on top.
+    cars.reverse();
+
+    // Everything lying on the ground: flat props, track edges, tracks and shadows.
+    if (raised()) {
+      // Every edge goes first, so none covers the track next to it.
+      for (const { x, y } of cells) {
+        const piece = pieceAt({ x, y });
+        if (piece) stamp(trackPicture(piece), x + 0.5, y + 0.5 + 4 / CELL, (piece.rot * Math.PI) / 2, TILE, TILE, trackEdge);
       }
     }
+    const standing = []; // drawn from back to front, each is { depth, draw }
+    for (const cell of cells) {
+      const { x, y } = cell;
+      const prop = propAt(cell);
+      if (prop && !stands(cell)) stamp(`prop-${prop.type}`, x + 0.5, y + 0.5, 0, TILE, TILE);
+      const piece = pieceAt(cell);
+      if (piece) stamp(trackPicture(piece), x + 0.5, y + 0.5, (piece.rot * Math.PI) / 2, TILE, TILE);
+      if (prop && stands(cell)) {
+        stamp("puff", x + 0.55, y + 0.85, 0, CELL * 0.8, CELL * 0.3, black, 0.18);
+        standing.push({ depth: y + 0.85, draw: () => drawProp(prop.type, x, y) });
+      }
+    }
+    for (const car of cars) {
+      const { x, y, angle } = car.position;
+      if (raised()) {
+        const picture = sidePicture("base", car.style, car.nose);
+        stamp(picture, x + 0.08, y + 0.1, angle, CAR.width, CAR.height, black, 0.2);
+      }
+      standing.push({ depth: y + 0.2, draw: () => drawCar(car, car.position) });
+    }
+    if (raised()) standing.sort((a, b) => a.depth - b.depth);
+    for (const { draw } of standing) draw();
+
     // Drawn last so the smoke floats above every train.
+    const lift = raised() ? (CAR_HEIGHT + 4) / CELL : 0;
     for (const puff of puffs) {
       if (!onScreen(puff)) continue;
       const t = puff.age / PUFF_LIFE;
       const size = 2 * (7 + 13 * t);
-      k.drawSprite({
-        sprite: "puff",
-        pos: k.vec2(puff.x * CELL, puff.y * CELL),
-        width: size,
-        height: size,
-        anchor: "center",
-        opacity: 0.95 * (1 - t),
-      });
+      // Stretched to stay round when the view is tilted.
+      stamp("puff", puff.x, puff.y - lift, 0, size, size / camera.tilt, undefined, 0.95 * (1 - t));
     }
   }
 
