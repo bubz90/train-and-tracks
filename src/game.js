@@ -17,6 +17,7 @@
   };
 
   const grid = new Map(); // "x,y" -> { type, rot }
+  const props = new Map(); // "x,y" -> { type }
   let trains = []; // each is { trail, head, style }
   let running = false;
 
@@ -63,6 +64,33 @@
   // A shape is a filled convex polygon, or a line when it has a width.
   // The board (KAPLAY) and the menu pictures are drawn from the same shapes.
 
+  function stationShapes(piece) {
+    const rect = (color, x, y, width, height) => ({
+      color,
+      points: [[x, y], [x + width, y], [x + width, y + height], [x, y + height]],
+    });
+    const shapes = [
+      rect("#aebdca", 0.08, 0.04, 0.84, 0.23),
+      rect("#e8edf0", 0.08, 0.04, 0.84, 0.07),
+      rect("#d9e6ee", 0.08, 0.73, 0.84, 0.23),
+      rect("#e8edf0", 0.08, 0.89, 0.84, 0.07),
+      rect("#546c80", 0.2, 0.1, 0.6, 0.06),
+      rect("#546c80", 0.24, 0.16, 0.05, 0.1),
+      rect("#546c80", 0.71, 0.16, 0.05, 0.1),
+      rect("#ffd34e", 0.7, 0.02, 0.18, 0.1),
+      rect("#f5fbff", 0.73, 0.04, 0.12, 0.06),
+    ];
+    return shapes.map((shape) => ({
+      ...shape,
+      points: shape.points.map(([x, y]) => {
+        let dx = x - 0.5;
+        let dy = y - 0.5;
+        for (let i = 0; i < piece.rot; i++) [dx, dy] = [-dy, dx];
+        return [dx + 0.5, dy + 0.5];
+      }),
+    }));
+  }
+
   // Track on a 1 x 1 cell, styled like blue plastic toy rail (PLARAIL style):
   // a flat bed with two wheel grooves, grip ridges and joint pegs.
   function trackShapes(piece) {
@@ -95,12 +123,64 @@
       };
     }));
     return [
+      ...(piece.type === "station" ? stationShapes(piece) : []),
       ...lines(0, 0.54, "#0d4f9e"),
       ...lines(0, 0.48, "#2388e8"),
       ...[-0.15, 0.15].flatMap((offset) => lines(offset, 0.08, "#1565c0")),
       ...ridges,
       ...pegs,
     ];
+  }
+
+  function propShapes(type) {
+    const polygon = (color, points) => ({ color, points });
+    const rect = (color, x, y, width, height) => polygon(color, [
+      [x, y], [x + width, y], [x + width, y + height], [x, y + height],
+    ]);
+    if (type === "tree") {
+      return [
+        rect("#80512c", 0.44, 0.65, 0.12, 0.27),
+        polygon("#176b3b", [[0.5, 0.08], [0.12, 0.62], [0.88, 0.62]]),
+        polygon("#258c4b", [[0.5, 0.28], [0.19, 0.76], [0.81, 0.76]]),
+        polygon("#35a85b", [[0.5, 0.45], [0.27, 0.85], [0.73, 0.85]]),
+      ];
+    }
+    if (type === "house") {
+      return [
+        rect("#f4c46a", 0.16, 0.43, 0.68, 0.46),
+        polygon("#b84638", [[0.08, 0.46], [0.5, 0.12], [0.92, 0.46]]),
+        rect("#8c5837", 0.43, 0.64, 0.16, 0.25),
+        rect("#9ee7f3", 0.23, 0.52, 0.15, 0.14),
+        rect("#9ee7f3", 0.62, 0.52, 0.15, 0.14),
+      ];
+    }
+    if (type === "building") {
+      return [
+        rect("#687d91", 0.18, 0.18, 0.64, 0.72),
+        rect("#4d647a", 0.12, 0.12, 0.76, 0.12),
+        ...[0.29, 0.52, 0.75].flatMap((x) => [0.36, 0.59].map((y) => rect("#c7f1ff", x - 0.06, y, 0.12, 0.13))),
+        rect("#34485b", 0.43, 0.72, 0.14, 0.18),
+      ];
+    }
+    if (type === "tunnel") {
+      return [
+        rect("#6b6256", 0.06, 0.52, 0.88, 0.38),
+        polygon("#867b6c", [[0.06, 0.55], [0.1, 0.34], [0.21, 0.18], [0.38, 0.08], [0.62, 0.08], [0.79, 0.18], [0.9, 0.34], [0.94, 0.55]]),
+        polygon("#303944", [[0.23, 0.56], [0.26, 0.37], [0.34, 0.24], [0.43, 0.18], [0.57, 0.18], [0.66, 0.24], [0.74, 0.37], [0.77, 0.56]]),
+        rect("#746a5e", 0.05, 0.52, 0.9, 0.1),
+      ];
+    }
+    if (type === "station") {
+      return [
+        rect("#d9e6ee", 0.08, 0.64, 0.84, 0.13),
+        rect("#546c80", 0.14, 0.3, 0.72, 0.08),
+        rect("#546c80", 0.2, 0.38, 0.06, 0.29),
+        rect("#546c80", 0.74, 0.38, 0.06, 0.29),
+        rect("#ffd34e", 0.65, 0.1, 0.22, 0.16),
+        rect("#f5fbff", 0.68, 0.13, 0.16, 0.1),
+      ];
+    }
+    return [];
   }
 
   // One car in pixels, centred on (0, 0) pointing right. `nose` is "front", "back" or null.
@@ -173,6 +253,7 @@
 
   const inside = (cell) => cell && cell.x >= 0 && cell.x < COLS && cell.y >= 0 && cell.y < ROWS;
   const pieceAt = (cell) => grid.get(Track.key(cell.x, cell.y));
+  const propAt = (cell) => props.get(Track.key(cell.x, cell.y));
   const trainAt = (cell) => trains.find((train) => Track.occupies(train, cell.x, cell.y));
   const trainOn = (cell) => trainAt(cell) !== undefined;
 
@@ -183,10 +264,28 @@
 
   function placeTrack(cell, type) {
     if (trainOn(cell)) return refuseBusy();
+    if (["tree", "house", "building"].includes(propAt(cell)?.type)) {
+      say("Move that prop before placing a track.");
+      return;
+    }
     const rot = Track.bestRotation(grid, cell.x, cell.y, type);
     grid.set(Track.key(cell.x, cell.y), { type, rot });
     playSound("place");
     say("Nice! Tap a track to turn it.");
+  }
+
+  function placeProp(cell, type) {
+    if (props.has(Track.key(cell.x, cell.y))) {
+      say("There is already a prop there.");
+      return;
+    }
+    if (pieceAt(cell) && !["tunnel", "station"].includes(type)) {
+      say("Trees, houses and buildings need an empty cell.");
+      return;
+    }
+    props.set(Track.key(cell.x, cell.y), { type });
+    playSound("place");
+    say(type === "tunnel" || type === "station" ? `Nice! ${type} placed.` : "Nice! Prop placed.");
   }
 
   function placeTrain(cell, style) {
@@ -214,6 +313,9 @@
       trains = trains.filter((other) => other !== train);
       setRunning(running);
       say("Train removed.");
+    } else if (props.delete(Track.key(cell.x, cell.y))) {
+      playSound("place");
+      say("Prop removed.");
     } else if (grid.delete(Track.key(cell.x, cell.y))) {
       playSound("place");
       say("Track removed.");
@@ -236,6 +338,10 @@
     if (trainOn(from) || (inside(to) && trainOn(to))) return refuseBusy();
     const piece = pieceAt(from);
     if (!inside(to)) return erase(from);
+    if (["tree", "house", "building"].includes(propAt(to)?.type)) {
+      say("Move that prop before placing a track.");
+      return;
+    }
     if (pieceAt(to)) {
       say("There is already a track there.");
       return;
@@ -245,8 +351,25 @@
     playSound("place");
   }
 
+  function moveProp(from, to) {
+    const prop = propAt(from);
+    if (!inside(to)) return erase(from);
+    if (props.has(Track.key(to.x, to.y))) {
+      say("There is already a prop there.");
+      return;
+    }
+    if (pieceAt(to) && !["tunnel", "station"].includes(prop.type)) {
+      say("Trees, houses and buildings need an empty cell.");
+      return;
+    }
+    props.delete(Track.key(from.x, from.y));
+    props.set(Track.key(to.x, to.y), prop);
+    playSound("place");
+  }
+
   function loadExample() {
     grid.clear();
+    props.clear();
     trains = [];
     // Centre the 8 x 6 loop on the middle of the screen.
     const left = Math.max(0, Math.min(COLS - 12, Math.floor(camera.x / CELL) - 6));
@@ -283,6 +406,7 @@
     const { kind, value } = item.dataset;
     if (kind === "track") placeTrack(cell, value);
     else if (kind === "train") return placeTrain(cell, value);
+    else if (kind === "prop") placeProp(cell, value);
     else erase(cell);
   }
 
@@ -291,6 +415,33 @@
     selected = item;
     if (selected) selected.classList.add("selected");
   }
+
+  const tabs = [...document.querySelectorAll(".menu-tab")];
+
+  function activateTab(tab, focus = false) {
+    for (const candidate of tabs) {
+      const active = candidate === tab;
+      candidate.setAttribute("aria-selected", String(active));
+      candidate.tabIndex = active ? 0 : -1;
+      document.getElementById(candidate.getAttribute("aria-controls")).hidden = !active;
+    }
+    select(null);
+    if (focus) tab.focus();
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener("click", () => activateTab(tab));
+    tab.addEventListener("keydown", (event) => {
+      let next;
+      if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+      else if (event.key === "ArrowLeft") next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tabs.length - 1;
+      if (next === undefined) return;
+      event.preventDefault();
+      activateTab(tabs[next], true);
+    });
+  });
 
   function startDrag(event, source) {
     const { clientX: x, clientY: y } = event;
@@ -317,7 +468,7 @@
     if (event.button !== 0 || drag) return;
     const cell = cellAt(event);
     // Dragging anywhere without a track moves the map.
-    startDrag(event, { cell, pan: !pieceAt(cell) });
+    startDrag(event, { cell, pan: !pieceAt(cell) && !propAt(cell) });
   });
 
   window.addEventListener("pointermove", (event) => {
@@ -334,7 +485,8 @@
     if (!drag.ghost) {
       const picture = drag.item
         ? drag.item.querySelector("canvas, .icon")
-        : pieceAt(drag.cell) && document.querySelector(`[data-value="${pieceAt(drag.cell).type}"] canvas`);
+        : (propAt(drag.cell) || pieceAt(drag.cell))
+          && document.querySelector(`[data-kind="${propAt(drag.cell) ? "prop" : "track"}"][data-value="${(propAt(drag.cell) || pieceAt(drag.cell)).type}"] canvas`);
       if (!picture) return;
       drag.ghost = picture.cloneNode(true);
       drag.ghost.id = "ghost";
@@ -366,6 +518,7 @@
       // Dropping on the menu removes; dropping on another panel does nothing.
       if (!to && !over?.closest("#menu")) return;
       if (selected && selected.dataset.kind === "erase") erase(from);
+      else if (propAt(from)) moveProp(from, to);
       else if (pieceAt(from)) moveTrack(from, to);
     } else if (selected && selected.dataset.value !== pieceAt(from)?.type) {
       // Put a train down once placed; tracks and the eraser stay picked.
@@ -382,9 +535,10 @@
   document.getElementById("example").addEventListener("click", loadExample);
   document.getElementById("clear").addEventListener("click", () => {
     grid.clear();
+    props.clear();
     trains = [];
     setRunning(false);
-    say("Drag a track from the menu onto the grass!");
+    say("Drag a track or prop from the menu onto the grass!");
   });
   soundButton.addEventListener("click", () => {
     soundOn = !soundOn;
@@ -440,7 +594,7 @@
   const SAVE_KEY = "train-and-tracks";
   let lastSaved = null;
 
-  const snapshot = () => Save.pack({ grid, trains, running, camera, soundOn, musicOn });
+  const snapshot = () => Save.pack({ grid, props, trains, running, camera, soundOn, musicOn });
 
   function save() {
     const text = snapshot();
@@ -464,6 +618,7 @@
     const saved = Save.unpack(text, { cols: COLS, rows: ROWS, styles: Object.keys(TRAINS) });
     if (!saved) return;
     for (const [cell, piece] of saved.grid) grid.set(cell, piece);
+    for (const [cell, prop] of saved.props) props.set(cell, prop);
     trains = saved.trains;
     if (saved.camera) {
       zoomSlider.value = saved.camera.zoom; // the slider keeps it within its range
@@ -474,7 +629,7 @@
     musicOn = saved.musicOn;
     showAudio();
     setRunning(saved.running);
-    if (grid.size) say("Welcome back!");
+    if (grid.size || props.size) say("Welcome back!");
   }
 
   load();
@@ -491,9 +646,11 @@
     const { kind, value } = item.dataset;
     if (kind === "track") {
       paint(ctx, trackShapes({ type: value, rot: 0 }), 0, 0, canvas.width);
-    } else {
+    } else if (kind === "train") {
       paint(ctx, carShapes(TRAINS[value], null), 27, canvas.height / 2, 1);
       paint(ctx, carShapes(TRAINS[value], "front"), 81, canvas.height / 2, 1);
+    } else {
+      paint(ctx, propShapes(value), 0, 0, canvas.width);
     }
   }
 
@@ -544,6 +701,8 @@
     for (let y = Math.max(0, Math.floor(first.y / CELL)); y < Math.min(ROWS, last.y / CELL); y++) {
       for (let x = Math.max(0, Math.floor(first.x / CELL)); x < Math.min(COLS, last.x / CELL); x++) {
         k.drawRect({ pos: k.vec2(x * CELL, y * CELL), width: CELL, height: CELL, color: grass[(x + y) % 2] });
+        const prop = propAt({ x, y });
+        if (prop) drawAt(x, y, 0, () => draw(propShapes(prop.type), CELL));
         const piece = pieceAt({ x, y });
         if (piece) drawAt(x, y, 0, () => draw(trackShapes(piece), CELL));
       }
@@ -569,7 +728,7 @@
     View.pan(camera, dx * PAN_SPEED * dt, dy * PAN_SPEED * dt, COLS * CELL, ROWS * CELL);
 
     if (!running) return;
-    const { moved, ended, met } = Track.moveTrains(grid, trains, SPEED * dt);
+    const { moved, ended, met } = Track.moveTrains(grid, trains, SPEED * dt, dt);
     if (ended) {
       playSound("passby");
       say("End of the line. Going back!");

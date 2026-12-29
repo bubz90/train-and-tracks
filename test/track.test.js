@@ -41,6 +41,41 @@ test("a dropped piece turns to join its neighbours", () => {
   assert.strictEqual(Track.bestRotation(new Map(), 1, 0, "corner"), 0);
 });
 
+test("station track holds trains at its far edge for one second", () => {
+  const grid = row(7);
+  grid.set(Track.key(3, 0), { type: "station", rot: 0 });
+  assert.strictEqual(Track.exitSide(grid.get(Track.key(3, 0)), 3), 1);
+  const train = Track.createTrain(grid, 0, 0);
+  assert.ok(train);
+  for (let i = 0; i < 100 && train.stationStop?.cell !== Track.key(3, 0); i++) {
+    Track.moveTrains(grid, [train], 0.11, 0.05);
+  }
+  assert.strictEqual(train.stationStop?.cell, Track.key(3, 0));
+  assert.ok(Math.abs(train.head - train.trail.length) < 1e-9);
+  assert.ok(Track.occupies(train, 3, 0));
+  const stoppedFront = Track.carPositions(train)[0];
+  while (train.stationStop.remaining > 0) {
+    Track.moveTrains(grid, [train], 0.11, 0.05);
+    assert.deepStrictEqual(Track.carPositions(train)[0], stoppedFront);
+  }
+  Track.moveTrains(grid, [train], 0.11, 0.05);
+  assert.notDeepStrictEqual(Track.carPositions(train)[0], stoppedFront);
+});
+
+test("side-by-side station tiles share one stop at the last tile", () => {
+  const grid = row(8);
+  grid.set(Track.key(3, 0), { type: "station", rot: 0 });
+  grid.set(Track.key(4, 0), { type: "station", rot: 0 });
+  const train = Track.createTrain(grid, 0, 0);
+  assert.ok(train);
+  for (let i = 0; i < 100 && !train.stationStop; i++) {
+    Track.moveTrains(grid, [train], 0.11, 0.05);
+  }
+  assert.strictEqual(train.stationStop?.cell, Track.key(4, 0));
+  assert.ok(Math.abs(train.head - train.trail.length) < 1e-9);
+  assert.ok(Track.occupies(train, 4, 0));
+});
+
 test("corner path starts and ends on the cell edges", () => {
   const segment = { x: 2, y: 3, from: 3, to: 2 };
   const start = Track.segmentPoint(segment, 0);

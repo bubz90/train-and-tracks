@@ -5,8 +5,8 @@
   const Track = root.Track || require("./track.js");
   const VERSION = 1;
 
-  function pack({ grid, trains, running, camera, soundOn, musicOn }) {
-    return JSON.stringify({ version: VERSION, grid: [...grid], trains, running, camera, soundOn, musicOn });
+  function pack({ grid, props = new Map(), trains, running, camera, soundOn, musicOn }) {
+    return JSON.stringify({ version: VERSION, grid: [...grid], props: [...props], trains, running, camera, soundOn, musicOn });
   }
 
   // True if the train only runs along joined pieces of track.
@@ -26,13 +26,28 @@
       if (data.version !== VERSION) return null;
       const grid = new Map(data.grid.filter(([cell, piece]) => {
         const [x, y] = cell.split(",").map(Number);
-        const known = ["straight", "corner", "cross"].includes(piece.type) && [0, 1, 2, 3].includes(piece.rot);
+        const known = ["straight", "station", "corner", "cross"].includes(piece.type) && [0, 1, 2, 3].includes(piece.rot);
         return known && x >= 0 && x < cols && y >= 0 && y < rows;
       }));
+      const props = new Map((Array.isArray(data.props) ? data.props : []).filter(([cell, prop]) => {
+        const [x, y] = cell.split(",").map(Number);
+        return ["tree", "house", "building", "tunnel", "station"].includes(prop.type)
+          && Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < cols && y >= 0 && y < rows;
+      }));
+      for (const [cell, prop] of props) {
+        if (prop.type !== "station") continue;
+        const [x, y] = cell.split(",").map(Number);
+        const piece = grid.get(cell);
+        if (piece && piece.type !== "straight" && piece.type !== "station") continue;
+        const rot = piece ? piece.rot : Track.bestRotation(grid, x, y, "station");
+        grid.set(cell, { type: "station", rot });
+        props.delete(cell);
+      }
       const trains = data.trains.filter((train) => styles.includes(train.style) && onTrack(grid, train));
       const { x, y, zoom } = data.camera;
       return {
         grid,
+        props,
         trains,
         running: data.running === true && trains.length > 0,
         camera: [x, y, zoom].every(Number.isFinite) ? { x, y, zoom } : null,

@@ -6,6 +6,7 @@
   // Connected sides of each piece before it is rotated.
   const PIECES = {
     straight: [[3, 1]],
+    station: [[3, 1]],
     corner: [[3, 2]],
     cross: [[3, 1], [0, 2]],
   };
@@ -171,19 +172,64 @@
     return next !== null && !otherTrainAt(trains, train, next);
   }
 
+  function stationRunEnd(grid, first, start) {
+    let last = first;
+    let end = start;
+    const seen = new Set();
+    while (last) {
+      const cell = key(last.x, last.y);
+      seen.add(cell);
+      end += segmentLength(last);
+      const next = nextSegment(grid, last);
+      if (!next || grid.get(key(next.x, next.y))?.type !== "station" || seen.has(key(next.x, next.y))) break;
+      last = next;
+    }
+    return { cell: key(last.x, last.y), end };
+  }
+
+  function stationAtFront(grid, train) {
+    const last = train.trail[train.trail.length - 1];
+    if (grid.get(key(last.x, last.y))?.type !== "station") return null;
+    return stationRunEnd(grid, last, totalLength(train.trail) - segmentLength(last));
+  }
+
+  function nextStation(grid, train) {
+    const current = stationAtFront(grid, train);
+    if (current && train.head < current.end - 1e-9) return current;
+    const last = train.trail[train.trail.length - 1];
+    const next = nextSegment(grid, last);
+    return next && grid.get(key(next.x, next.y))?.type === "station"
+      ? stationRunEnd(grid, next, totalLength(train.trail))
+      : null;
+  }
+
   // Moves all the trains. A train waits behind another one; trains that would
   // wait forever, such as two meeting head-on, turn back if they have room.
-  function moveTrains(grid, trains, distance) {
+  function moveTrains(grid, trains, distance, dt = distance) {
     const result = { moved: false, ended: false, met: false };
+    const stopped = new Set();
     for (const train of trains) {
+      const atStation = stationAtFront(grid, train);
+      const station = atStation && train.head >= atStation.end - 1e-9 ? atStation.cell : null;
+      if (train.stationStop && train.stationStop.cell !== station) delete train.stationStop;
+      if (station && !train.stationStop) train.stationStop = { cell: station, remaining: 1 };
+      if (train.stationStop && train.stationStop.remaining > 0) {
+        train.stationStop.remaining = Math.max(0, train.stationStop.remaining - dt);
+        stopped.add(train);
+      }
+    }
+    for (const train of trains) {
+      if (stopped.has(train)) continue;
       const { head, trail } = train;
       const last = trail[trail.length - 1];
       const blocked = (x, y) => otherTrainAt(trains, train, { x, y }) !== undefined;
-      if (moveTrain(grid, train, distance, blocked)) result.ended = true;
+      const target = nextStation(grid, train);
+      const step = target ? Math.min(distance, Math.max(0, target.end - train.head)) : distance;
+      if (step > 1e-9 && moveTrain(grid, train, step, blocked)) result.ended = true;
       if (train.head !== head || train.trail[train.trail.length - 1] !== last) result.moved = true;
     }
     // Decide for every train before turning any, so that both head-on trains turn.
-    const stuck = trains.filter((train) => deadlocked(grid, trains, train) && canReverse(grid, trains, train));
+    const stuck = trains.filter((train) => !stopped.has(train) && deadlocked(grid, trains, train) && canReverse(grid, trains, train));
     for (const train of stuck) {
       Object.assign(train, reversed(train));
       trim(train);

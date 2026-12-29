@@ -8,12 +8,15 @@ inspired by PLARAIL: blue plastic track and chunky Shinkansen trains.
 Open `index.html` in a modern web browser (Chrome, Edge, Firefox or Safari).
 There is nothing to install or build.
 
-1. Drag tracks (straight, corner, cross) from the menu onto the grass.
+1. Drag tracks (straight, station, corner, cross) from the menu onto the grass.
    Tap a track to turn it, drag it to move it, or use the eraser.
 2. Drag a train (N700S, Hayabusa or Komachi) onto at least 3 joined tracks.
    Add as many trains as there is room for.
-3. Watch them go! A train turns back at the end of the line, waits behind the
-   train in front, and turns back if it meets one head-on.
+3. Add trees, houses, buildings and tunnels to decorate your map.
+   Trees, houses and buildings need an empty cell; tunnels can sit on tracks.
+4. Watch them go! A train stops for one second at each station, turns back at
+   the end of the line, waits behind the train in front, and turns back if it
+   meets one head-on.
 
 Drag empty grass, or use the arrow keys, to move around the map, and use the
 slider on the right, or its **➕** and **➖** buttons, to zoom.

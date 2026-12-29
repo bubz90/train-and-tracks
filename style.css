@@ -11,7 +11,6 @@ body {
 }
 
 h1 { margin: 0 0 8px; font-size: 1.3rem; }
-h2 { margin: 12px 0 6px; font-size: 1.1rem; }
 
 #menu, #zoom, #message, #footer {
   background: rgb(255 255 255 / 0.85);
@@ -29,6 +28,11 @@ h2 { margin: 12px 0 6px; font-size: 1.1rem; }
   padding: 10px;
   border: 3px solid #17324d;
 }
+.menu-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-bottom: 8px; }
+.menu-tab { padding: 5px 2px; font-size: 0.95rem; border-radius: 10px; }
+.menu-tab[aria-selected="true"] { background: #ffe066; }
+.menu-tab:focus-visible { outline: 3px solid #2588e8; outline-offset: 1px; }
+.menu-panel[hidden] { display: none; }
 .items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
 button {
@@ -119,10 +123,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 
 @media (max-width: 700px) {
-  #menu { width: 100px; padding: 6px; }
-  #menu h1, #menu h2 { font-size: 0.85rem; }
+  #menu { width: 132px; padding: 6px; }
+  #menu h1 { font-size: 0.85rem; }
+  .menu-tab { font-size: 0.7rem; }
   .items { grid-template-columns: 1fr; }
-  #top, #footer { left: 116px; font-size: 0.75rem; }
+  #top, #footer { left: 148px; font-size: 0.75rem; }
   #top button { padding: 4px 8px; }
   #message { font-size: 0.9rem; }
 }

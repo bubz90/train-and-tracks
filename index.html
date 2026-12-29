@@ -16,18 +16,34 @@
   </main>
   <aside id="menu">
     <h1>🚄 Train &amp; Tracks</h1>
-    <h2>1. Tracks</h2>
-    <div class="items">
-      <button class="item" data-kind="track" data-value="straight"><canvas width="64" height="64"></canvas>Straight</button>
-      <button class="item" data-kind="track" data-value="corner"><canvas width="64" height="64"></canvas>Corner</button>
-      <button class="item" data-kind="track" data-value="cross"><canvas width="64" height="64"></canvas>Cross</button>
-      <button class="item" data-kind="erase" data-value="erase"><span class="icon">🧽</span>Eraser</button>
+    <div class="menu-tabs" role="tablist" aria-label="Build menu">
+      <button class="menu-tab" id="tracks-tab" type="button" role="tab" aria-selected="true" aria-controls="tracks-panel" tabindex="0">Tracks</button>
+      <button class="menu-tab" id="trains-tab" type="button" role="tab" aria-selected="false" aria-controls="trains-panel" tabindex="-1">Trains</button>
+      <button class="menu-tab" id="props-tab" type="button" role="tab" aria-selected="false" aria-controls="props-panel" tabindex="-1">Props</button>
     </div>
-    <h2>2. Trains</h2>
-    <div class="items">
-      <button class="item" data-kind="train" data-value="n700s"><canvas width="112" height="40"></canvas>N700S</button>
-      <button class="item" data-kind="train" data-value="e5"><canvas width="112" height="40"></canvas>Hayabusa</button>
-      <button class="item" data-kind="train" data-value="e6"><canvas width="112" height="40"></canvas>Komachi</button>
+    <div class="menu-panel" id="tracks-panel" role="tabpanel" aria-labelledby="tracks-tab">
+      <div class="items">
+        <button class="item" data-kind="track" data-value="straight"><canvas width="64" height="64"></canvas>Straight</button>
+        <button class="item" data-kind="track" data-value="station"><canvas width="64" height="64"></canvas>Station</button>
+        <button class="item" data-kind="track" data-value="corner"><canvas width="64" height="64"></canvas>Corner</button>
+        <button class="item" data-kind="track" data-value="cross"><canvas width="64" height="64"></canvas>Cross</button>
+        <button class="item" data-kind="erase" data-value="erase"><span class="icon">🧽</span>Eraser</button>
+      </div>
+    </div>
+    <div class="menu-panel" id="trains-panel" role="tabpanel" aria-labelledby="trains-tab" hidden>
+      <div class="items">
+        <button class="item" data-kind="train" data-value="n700s"><canvas width="112" height="40"></canvas>N700S</button>
+        <button class="item" data-kind="train" data-value="e5"><canvas width="112" height="40"></canvas>Hayabusa</button>
+        <button class="item" data-kind="train" data-value="e6"><canvas width="112" height="40"></canvas>Komachi</button>
+      </div>
+    </div>
+    <div class="menu-panel" id="props-panel" role="tabpanel" aria-labelledby="props-tab" hidden>
+      <div class="items">
+        <button class="item" data-kind="prop" data-value="tree"><canvas width="64" height="64"></canvas>Tree</button>
+        <button class="item" data-kind="prop" data-value="house"><canvas width="64" height="64"></canvas>House</button>
+        <button class="item" data-kind="prop" data-value="building"><canvas width="64" height="64"></canvas>Building</button>
+        <button class="item" data-kind="prop" data-value="tunnel"><canvas width="64" height="64"></canvas>Tunnel</button>
+      </div>
     </div>
   </aside>
   <header id="top">
@@ -40,7 +56,7 @@
       <button id="clear">🗑️ Clear</button>
       <button id="install" hidden>📲 Install</button>
     </div>
-    <p id="message" role="status">Drag a track from the menu onto the grass!</p>
+    <p id="message" role="status">Drag a track or prop from the menu onto the grass!</p>
   </header>
   <div id="zoom">
     <button type="button" data-step="1" aria-label="Zoom in">➕</button>
@@ -48,7 +64,7 @@
     <button type="button" data-step="-1" aria-label="Zoom out">➖</button>
   </div>
   <footer id="footer">
-    <p>Drag the grass or use arrow keys to move the map. Tap a track to turn it. Drag a track to move it, or back to the menu to remove it.</p>
+    <p>Drag the grass or use arrow keys to move the map. Tap a track to turn it. Drag tracks and props to move them, or back to the menu to remove them.</p>
     <p class="credits">
       Sounds from <a href="https://github.com/OpenTTD/OpenSFX">OpenSFX</a>
       (<a href="assets/sounds/CREDITS.md">credits</a>,
