@@ -1,0 +1,78 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  display: flex;
+  gap: 16px;
+  padding: 16px;
+  font-family: "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  background: #cdeeff;
+  color: #17324d;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+h1 { margin: 0 0 8px; font-size: 1.3rem; }
+h2 { margin: 12px 0 6px; font-size: 1.1rem; }
+
+#menu { flex: 0 0 220px; }
+.items { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+button {
+  font: inherit;
+  font-weight: bold;
+  color: inherit;
+  background: white;
+  border: 3px solid #17324d;
+  border-radius: 14px;
+  padding: 8px 14px;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.45; cursor: default; }
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 2px;
+  cursor: grab;
+  touch-action: none;
+}
+.item canvas { max-width: 100%; pointer-events: none; }
+.item.selected { background: #ffe066; }
+.icon { font-size: 2.6rem; line-height: 64px; }
+
+main { flex: 1; min-width: 0; max-width: 1000px; }
+#controls { display: flex; flex-wrap: wrap; gap: 8px; }
+#message { font-size: 1.2rem; font-weight: bold; min-height: 1.5em; margin: 10px 0; }
+
+/* KAPLAY sets an inline size on its canvas; override it so the board fits the screen. */
+#board {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 3 / 2;
+  border: 4px solid #17324d;
+  border-radius: 8px;
+  touch-action: none;
+  cursor: pointer;
+}
+
+.help { margin: 8px 0 0; }
+.credits { font-size: 0.8rem; }
+
+#ghost {
+  position: fixed;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  opacity: 0.75;
+  z-index: 10;
+}
+
+@media (max-width: 700px) {
+  body { flex-direction: column; }
+  #menu { flex: none; }
+  .items { grid-template-columns: repeat(4, 1fr); }
+}

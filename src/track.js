@@ -1,0 +1,208 @@
+// Track and train rules. No drawing here, so it can be tested with Node.
+// Distances are measured in grid cells. Sides: 0 = up, 1 = right, 2 = down, 3 = left.
+(function (root) {
+  "use strict";
+
+  // Connected sides of each piece before it is rotated.
+  const PIECES = {
+    straight: [[3, 1]],
+    corner: [[3, 2]],
+    cross: [[3, 1], [0, 2]],
+  };
+  const EDGES = [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]];
+
+  // Three cars: nose, carriage, nose.
+  const CAR_COUNT = 3;
+  const CAR_SPACING = 0.84;
+  const TRAIN_LENGTH = CAR_COUNT * CAR_SPACING;
+
+  const opposite = (side) => (side + 2) % 4;
+  const key = (x, y) => `${x},${y}`;
+
+  function connections(piece) {
+    return PIECES[piece.type].map((pair) => pair.map((side) => (side + piece.rot) % 4));
+  }
+
+  // The side a train leaves by when it enters from `from`, or null.
+  function exitSide(piece, from) {
+    for (const [a, b] of connections(piece)) {
+      if (a === from) return b;
+      if (b === from) return a;
+    }
+    return null;
+  }
+
+  // Picks the rotation that joins the most neighbouring tracks, so kids rarely need to rotate.
+  function bestRotation(grid, x, y, type) {
+    let best = 0;
+    let bestScore = -1;
+    for (let rot = 0; rot < 4; rot++) {
+      let score = 0;
+      for (const side of connections({ type, rot }).flat()) {
+        const next = neighbor(x, y, side);
+        const piece = grid.get(key(next.x, next.y));
+        if (piece && exitSide(piece, opposite(side)) !== null) score++;
+      }
+      if (score > bestScore) {
+        best = rot;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  function neighbor(x, y, side) {
+    return { x: x + [0, 1, 0, -1][side], y: y + [-1, 0, 1, 0][side] };
+  }
+
+  function segmentLength(segment) {
+    return segment.to === opposite(segment.from) ? 1 : Math.PI / 4;
+  }
+
+  function totalLength(trail) {
+    return trail.reduce((sum, segment) => sum + segmentLength(segment), 0);
+  }
+
+  // The segment that continues past the `to` end of `segment`, or null at a dead end.
+  function nextSegment(grid, segment) {
+    const { x, y } = neighbor(segment.x, segment.y, segment.to);
+    const piece = grid.get(key(x, y));
+    if (!piece) return null;
+    const from = opposite(segment.to);
+    const to = exitSide(piece, from);
+    return to === null ? null : { x, y, from, to };
+  }
+
+  const flip = (segment) => ({ x: segment.x, y: segment.y, from: segment.to, to: segment.from });
+
+  // Puts a train on the track at (x, y). Returns null if the joined track is too short.
+  // A train is { trail, head }: the segments under it and the nose distance along them.
+  function createTrain(grid, x, y) {
+    const piece = grid.get(key(x, y));
+    if (!piece) return null;
+    const [to, from] = connections(piece)[0];
+    const trail = [{ x, y, from, to }];
+
+    while (totalLength(trail) < TRAIN_LENGTH) {
+      const behind = nextSegment(grid, flip(trail[0]));
+      if (behind) {
+        trail.unshift(flip(behind));
+        continue;
+      }
+      const ahead = nextSegment(grid, trail[trail.length - 1]);
+      if (!ahead) return null;
+      trail.push(ahead);
+    }
+    return { trail, head: totalLength(trail) };
+  }
+
+  // Drops segments the last car has already left.
+  function trim(train) {
+    while (train.head - segmentLength(train.trail[0]) >= TRAIN_LENGTH) {
+      train.head -= segmentLength(train.trail.shift());
+    }
+  }
+
+  // Moves the train forward. At the end of the line it turns around.
+  // Returns true if it turned around.
+  function moveTrain(grid, train, distance) {
+    let turned = false;
+    train.head += distance;
+    let length = totalLength(train.trail);
+    while (train.head > length) {
+      const next = nextSegment(grid, train.trail[train.trail.length - 1]);
+      if (next) {
+        train.trail.push(next);
+        length += segmentLength(next);
+        continue;
+      }
+      const extra = train.head - length;
+      if (turned) {
+        train.head = length;
+        break;
+      }
+      turned = true;
+      // The old tail becomes the new nose.
+      train.trail = train.trail.map(flip).reverse();
+      train.head = TRAIN_LENGTH + extra;
+    }
+    trim(train);
+    return turned;
+  }
+
+  // Position (in cells) and heading (radians) at `u` (0 to 1) along a segment.
+  function segmentPoint(segment, u) {
+    const [ax, ay] = EDGES[segment.from];
+    const [bx, by] = EDGES[segment.to];
+    if (segment.to === opposite(segment.from)) {
+      return {
+        x: segment.x + ax + (bx - ax) * u,
+        y: segment.y + ay + (by - ay) * u,
+        angle: Math.atan2(by - ay, bx - ax),
+      };
+    }
+    const cx = ax + bx - 0.5;
+    const cy = ay + by - 0.5;
+    const start = Math.atan2(ay - cy, ax - cx);
+    let sweep = Math.atan2(by - cy, bx - cx) - start;
+    sweep = Math.atan2(Math.sin(sweep), Math.cos(sweep));
+    const a = start + sweep * u;
+    return {
+      x: segment.x + cx + 0.5 * Math.cos(a),
+      y: segment.y + cy + 0.5 * Math.sin(a),
+      angle: a + (Math.sign(sweep) * Math.PI) / 2,
+    };
+  }
+
+  function pointAt(trail, distance) {
+    let left = Math.max(0, distance);
+    for (let i = 0; i < trail.length; i++) {
+      const length = segmentLength(trail[i]);
+      if (left <= length || i === trail.length - 1) {
+        return segmentPoint(trail[i], Math.min(1, left / length));
+      }
+      left -= length;
+    }
+  }
+
+  // Centre and heading of each car, front car first.
+  function carPositions(train) {
+    return Array.from({ length: CAR_COUNT }, (_, i) => {
+      const middle = train.head - CAR_SPACING * (i + 0.5);
+      const front = pointAt(train.trail, middle + 0.25);
+      const back = pointAt(train.trail, middle - 0.25);
+      return {
+        x: (front.x + back.x) / 2,
+        y: (front.y + back.y) / 2,
+        angle: Math.atan2(front.y - back.y, front.x - back.x),
+      };
+    });
+  }
+
+  // True if any part of the train is on the cell.
+  function occupies(train, x, y) {
+    let start = 0;
+    const tail = train.head - TRAIN_LENGTH;
+    return train.trail.some((segment) => {
+      const end = start + segmentLength(segment);
+      const covered = end > tail + 1e-9 && start < train.head - 1e-9;
+      start = end;
+      return covered && segment.x === x && segment.y === y;
+    });
+  }
+
+  const api = {
+    TRAIN_LENGTH,
+    key,
+    connections,
+    exitSide,
+    bestRotation,
+    segmentPoint,
+    createTrain,
+    moveTrain,
+    carPositions,
+    occupies,
+  };
+  if (typeof module !== "undefined") module.exports = api;
+  else root.Track = api;
+})(this);
