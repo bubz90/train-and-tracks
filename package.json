@@ -4,6 +4,7 @@
   "private": true,
   "description": "A simple drag-and-drop bullet train game for kids",
   "scripts": {
+    "start": "npx --yes http-server -a localhost -p 8080 -c-1",
     "test": "node --test"
   }
 }
